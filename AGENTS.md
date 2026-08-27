@@ -45,6 +45,8 @@ dotnet run --project BeatSpiderSharp.CLI -- -i preset.json -s cache.json.gz -z -
 - **Streaming**: the cache is too large to load whole. Songs flow as `IAsyncEnumerable`, so avoid operators that buffer
   everything (sort, `GroupBy`...). That is why sort + limit uses `TakeTopByAsync`, which returns the same result as
   `OrderByDescending().Take()`.
+- **Cache reader**: `Utf8JsonStreamReader` resumes when a value spans two reads. After changing it, check it with very
+  small chunks, every resume point must be restartable. Keep the 1 MiB pipe segments, the 4 KiB default is much slower.
 - **Option overrides**: `-o`/`-O` only redirect an output the preset enables, they never enable one. `bool?` options
   default to `null` to tell "not specified" from "false".
 - **Output directories** must already exist, the tool does not create them.
@@ -76,13 +78,17 @@ Easy to get backwards, check before touching filter code.
 
 - `.editorconfig` is authoritative: CRLF, 120 columns, `var` everywhere, `_camelCase` private fields, `PascalCase`
   private constants and static readonly, `ALL_UPPER` non-private constants.
-- Newtonsoft.Json only, never `System.Text.Json`. BeatSaver and playlist models name fields with `[JsonProperty]`, new
-  presets use the C# property names as is.
+- `System.Text.Json` with the source generator for the song cache (`Models/BeatSaver`): name fields with
+  `[JsonPropertyName]` and register new types in `BeatSaverJsonContext`. Collection properties must turn null into empty
+  in their `init` accessor like `Song.Tags`, a plain `= []` is lost when the field is missing.
+- Newtonsoft.Json for everything else. Playlist models name fields with `[JsonProperty]`, new presets use the C#
+  property names as is.
 - Serilog's static `Log` with message templates, never interpolated strings. Per-song exclusion reasons are `Verbose`.
 - Create every `HttpClient` with `HttpClientCreator`, it sets the `User-Agent`.
 - Compare paths with `FileUtils.PathComparer`, clean file names with `FileUtils.SanitizeFileName`.
 - Debug builds throw where Release ignores: unknown JSON fields in the cache or legacy presets, unknown difficulties and
-  characteristics. If BeatSaver added a field, add it to `Models/BeatSaver`.
+  characteristics. If BeatSaver added a field, add it to `Models/BeatSaver`. Every type there needs its own
+  `#if DEBUG` `[JsonUnmappedMemberHandling]`, there is no global setting.
 
 ## Gotchas
 
