@@ -31,7 +31,8 @@ dotnet run --project BeatSpiderSharp.CLI -- -i preset.json -s cache.json.gz -z -
 
 - Non-Debug builds treat warnings as errors, so check with `-c Release`.
 - Package versions go in `Directory.Packages.props` (central package management), never in a `.csproj`.
-- There are no tests. First targets are marked `//TODO Unit tests`: `LogicSetOption` and `CombineRange`.
+- `dotnet test BeatSpiderSharp.slnx` runs the tests in `Tests/BeatSpiderSharp.Tests/` (xunit). Next targets are marked
+  `//TODO Unit tests`: `LogicSetOption` and `CombineRange`.
 - The song cache is not in the repo, `README.md` links a download. `-z` is required for a GZipped one.
 - `RunLegacyPresets.ps1` converts and runs every `.brset` in a directory, output goes to `./run-output/` (gitignored).
   Downloads are off unless `-AllowDownload` is given.

@@ -11,6 +11,9 @@
     <File Path="Directory.Packages.props" />
     <File Path="RunLegacyPresets.ps1" />
   </Folder>
+  <Folder Name="/Tests/">
+    <Project Path="Tests/BeatSpiderSharp.Tests/BeatSpiderSharp.Tests.csproj" />
+  </Folder>
   <Project Path="BeatSpiderSharp.Cacher/BeatSpiderSharp.Cacher.csproj" />
   <Project Path="BeatSpiderSharp.CLI/BeatSpiderSharp.CLI.csproj" />
 </Solution>
