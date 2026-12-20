@@ -113,8 +113,7 @@ public abstract class BeatSpider : IDisposable
             playlistFileName = FileUtils.SanitizeFileName(playlistFileName, '_');
             var playlistPath = Path.Combine(output.Playlist.PlaylistDirectory, playlistFileName);
             var exporter = new PlaylistExporter { PostProcess = output.Playlist.PostProcessPlaylist };
-            await exporter.ExportAsync(consolidated, preset.Name, preset.Author, preset.Description, playlistPath,
-                cToken);
+            exporter.Export(consolidated, preset.Name, preset.Author, preset.Description, playlistPath);
         }
 
         if (output.SongDownload.DownloadSongs)

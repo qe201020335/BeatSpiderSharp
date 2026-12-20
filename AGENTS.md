@@ -158,8 +158,18 @@ These rules are easy to get backwards; check them before touching filter code.
   and hash, taking the hash from a `custom_level_` level id when a song has none. `.blist` (a zip holding
   `playlist.json` plus the cover file) is read-only.
   `PostProcessPlaylist` makes the playlist info hard to find and strip with a text editor.
-- `PlaylistExporter` embeds `Assets/cover.png` and `Assets/font.ttf` as manifest resources and renders the playlist
-  name onto the cover, auto-scaling the font. The resource names are hardcoded strings; renaming the assets breaks it.
+- `CoverRenderer` draws the playlist cover with SkiaSharp + Topten.RichTextKit: the title, centered, on one line as
+  long as that is readable, so short names never wrap. Longer titles wrap onto as few lines as the smallest readable
+  size allows, at the largest font size (binary searched, capped) that keeps that line count without splitting a word.
+  Titles that cannot be readable that way get nearly the full width, and shrink until they fit. RichTextKit
+  force-splits a word wider than the line rather than overflowing, and its word boundaries treat a CJK run as one
+  word, so `BreaksInsideWord` decides that itself: a break is mid-word only between two letters/digits of a script
+  that spaces its words. Background and font default to the embedded `Assets/cover.png` and `Assets/font.ttf`
+  (WenQuanYi Micro Hei, CJK); the resource names are hardcoded strings, renaming the assets breaks it. It takes
+  streams, not paths, so it can later run in a browser GUI. Its static constructor replaces RichTextKit's global
+  `FontFallback.CharacterMatcher` so missing glyphs fall back to the embedded font first, then system fonts. Only
+  glyphs the embedded font lacks (emoji, Thai...) can differ across machines, and a browser has no system fonts to
+  take them from.
 - Legacy conversion is deliberately strict: it throws `LegacyConversionException` rather than silently dropping a
   setting it cannot represent (BeastSaber source, thumbnail tags, BeatSaver search keywords/start page, multi-mod
   exclusions, unparseable mapper URLs) or one it cannot reconcile (a merged min/max range that inverts, an input
