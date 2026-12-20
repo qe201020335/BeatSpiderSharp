@@ -6,7 +6,7 @@ namespace BeatSpiderSharp.Models.Playlist;
 /// The <c>playlist.json</c> inside a <c>.blist</c> zip, next to the cover image file named by <see cref="Cover"/>.
 /// </summary>
 /// <remarks>Schema: https://github.com/raftario/blist/blob/master/playlist.schema.json</remarks>
-public record Blist
+public record Blist : IPlaylist
 {
     [JsonProperty("title")]
     public string? Title { get; init; }
@@ -25,9 +25,11 @@ public record Blist
 
     [JsonProperty("customData")]
     public Dictionary<string, object>? CustomData { get; init; }
+
+    IReadOnlyList<IPlaylistSong> IPlaylist.Songs => Maps;
 }
 
-public record BlistMap
+public record BlistMap : IPlaylistSong
 {
     [JsonProperty("key")]
     public string? Key { get; init; }

@@ -5,7 +5,7 @@ namespace BeatSpiderSharp.Models.Playlist;
 /// <summary>
 /// A <c>.bplist</c> playlist, the plain JSON format most Beat Saber tools read.
 /// </summary>
-public record Bplist
+public record Bplist : IPlaylist
 {
     [JsonProperty("playlistTitle")]
     public string? Title { get; init; }
@@ -28,9 +28,11 @@ public record Bplist
     /// </summary>
     [JsonProperty("image")]
     public string? Image { get; init; }
+
+    IReadOnlyList<IPlaylistSong> IPlaylist.Songs => Songs;
 }
 
-public record BplistSong
+public record BplistSong : IPlaylistSong
 {
     [JsonProperty("key")]
     public string? Key { get; init; }
