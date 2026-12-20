@@ -36,7 +36,7 @@ map zips, fetched from the URLs already present in the cached data, and playlist
 BeatSpiderSharp.CLI/          Entry point, System.CommandLine options, BeatSpiderCLI orchestration
 BeatSpiderSharp.Cacher/       Standalone BeatSaver crawler
 Libs/BeatSpiderSharp.Core/    Filter engine, PlaylistExporter, SongDownloader, preset loading
-Libs/BeatSpiderSharp.Models/  BeatSaver DTOs, preset/filter option types, enums, templates
+Libs/BeatSpiderSharp.Models/  BeatSaver DTOs, playlist formats, preset/filter option types, enums, templates
 Libs/BeatSpiderSharp.Legacy/  Converts old (Chinese) .brset presets to the new format
 Libs/BeatSpiderSharp.Extensions/  JSON streaming, LINQ, string, collection helpers
 Libs/BeatSpiderSharp.Shared/  Constants shared by Core and the Cacher — the only project both reference
@@ -148,6 +148,14 @@ These rules are easy to get backwards; check them before touching filter code.
   latter on dispose. `BeatSpider` implements `IDisposable` explicitly — the `using var beatSpider = ...` in
   `BeatSpiderRunner` is what triggers cleanup. Nothing currently *reads* `TempFolder` or `DataFolder`; the download
   path builds its own scratch directories. Wire new temp usage through `SpecialFolders` rather than adding another.
+- Playlists use our own models in `Models/Playlist` (`Bplist`, `Blist`), read by `SongSourceFactory` and written by
+  `PlaylistExporter`; there is no playlist library. The `.bplist` we write is deliberately byte-identical to what
+  BeatSaberPlaylistsLib wrote: uppercased key and hash, `levelid` as `custom_level_{HASH}`, `customData.ReadOnly`, a
+  `base64,`-prefixed cover. Newtonsoft writes properties in declaration order, so the order of the model properties
+  *is* the file's field order. Both models implement `IPlaylist` / `IPlaylistSong` (explicitly where member names
+  differ, which also keeps them out of the JSON), so loading treats every format the same. Reading ignores unknown
+  fields (other tools add their own) and only uses key and hash, taking the hash from a `custom_level_` level id when
+  a song has none. `.blist` (a zip holding `playlist.json` plus the cover file) is read-only.
 - `PlaylistExporter` embeds `Assets/cover.png` and `Assets/font.ttf` as manifest resources and renders the playlist
   name onto the cover, auto-scaling the font. The resource names are hardcoded strings; renaming the assets breaks it.
 - Legacy conversion is deliberately strict: it throws `LegacyConversionException` rather than silently dropping a
