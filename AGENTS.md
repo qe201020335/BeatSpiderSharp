@@ -49,7 +49,7 @@ entries in `.csproj` files must not carry a `Version` attribute. Add new version
 ## Build and run
 
 ```powershell
-dotnet build BeatSpiderSharp.sln -c Release
+dotnet build BeatSpiderSharp.slnx -c Release
 ```
 
 There is **no test project** in the solution. `dotnet test` does nothing today. Two `//TODO Unit tests` markers exist

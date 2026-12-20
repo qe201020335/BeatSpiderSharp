@@ -1,0 +1,16 @@
+<Solution>
+  <Folder Name="/Libs/">
+    <Project Path="Libs/BeatSpiderSharp.Core/BeatSpiderSharp.Core.csproj" />
+    <Project Path="Libs/BeatSpiderSharp.Extensions/BeatSpiderSharp.Extensions.csproj" />
+    <Project Path="Libs/BeatSpiderSharp.Legacy/BeatSpiderSharp.Legacy.csproj" />
+    <Project Path="Libs/BeatSpiderSharp.Models/BeatSpiderSharp.Models.csproj" />
+    <Project Path="Libs/BeatSpiderSharp.Shared/BeatSpiderSharp.Shared.csproj" />
+  </Folder>
+  <Folder Name="/Solution Items/">
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+    <File Path="RunLegacyPresets.ps1" />
+  </Folder>
+  <Project Path="BeatSpiderSharp.Cacher/BeatSpiderSharp.Cacher.csproj" />
+  <Project Path="BeatSpiderSharp.CLI/BeatSpiderSharp.CLI.csproj" />
+</Solution>
