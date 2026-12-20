@@ -1,7 +1,7 @@
 ﻿using System.Reflection;
-using BeatSaberPlaylistsLib.Legacy;
 using BeatSpiderSharp.Extensions;
 using BeatSpiderSharp.Models;
+using BeatSpiderSharp.Models.Playlist;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Serilog;
@@ -21,35 +21,42 @@ public class PlaylistExporter
         string targetPath, CancellationToken cToken)
     {
         Log.Information("Exporting playlist {Name}", title);
-        var playlist = new LegacyPlaylist(title, title, string.IsNullOrWhiteSpace(author) ? null : author)
-        {
-            Description = description, 
-            ReadOnly = true
-        };
 
         await using var coverStream = await GetCoverAsync(title, cToken);
-        playlist.SetCover(coverStream);
+        using var cover = new MemoryStream();
+        await coverStream.CopyToAsync(cover, cToken);
 
-        // TODO add preset to playlist
-        // playlist.SetCustomData("BeatSpiderSharpPreset", "TODO");
-
-        foreach (var song in songs)
+        // TODO add preset to playlist customData
+        var playlist = new Bplist
         {
-            playlist.Add(song.Hash, song.BeatSaverSong.Metadata?.SongName, song.Bsr, null);
-        }
-        
+            Title = title,
+            Author = string.IsNullOrWhiteSpace(author) ? null : author,
+            Description = description,
+            CustomData = new Dictionary<string, object> { ["ReadOnly"] = true },
+            // Uppercase key and hash plus the derived level id, as BeatSaberPlaylistsLib wrote them
+            Songs = songs.Select(song => new BplistSong
+            {
+                Key = song.Bsr.ToUpperInvariant(),
+                SongName = song.BeatSaverSong.Metadata?.SongName,
+                Hash = song.Hash.ToUpperInvariant(),
+                LevelId = IPlaylistSong.CUSTOM_LEVEL_PREFIX + song.Hash.ToUpperInvariant()
+            }).ToList(),
+            Image = "base64," + Convert.ToBase64String(cover.ToArray())
+        };
+
         Log.Debug("Saving playlist {Name} to {Target}", title, targetPath);
 
-        JsonSerializerSettings settings;
-        object obj;
+        var serializer = JsonSerializer.Create(new JsonSerializerSettings
+        {
+            NullValueHandling = NullValueHandling.Ignore,
+            Formatting = PostProcess ? Formatting.None : Formatting.Indented,
+            StringEscapeHandling = PostProcess ? StringEscapeHandling.EscapeNonAscii : StringEscapeHandling.Default
+        });
+
+        object obj = playlist;
         if (PostProcess)
         {
-            settings = new JsonSerializerSettings
-            {
-                Formatting = Formatting.None,
-                StringEscapeHandling = StringEscapeHandling.EscapeNonAscii
-            };
-            var jobj = JObject.FromObject(playlist);
+            var jobj = JObject.FromObject(playlist, serializer);
             var descProp = jobj.Property("playlistTitle");
             if (descProp != null)
             {
@@ -62,15 +69,7 @@ public class PlaylistExporter
             }
             obj = jobj;
         }
-        else
-        {
-            settings = new JsonSerializerSettings
-            {
-                Formatting = Formatting.Indented,
-            };
-            obj = playlist;
-        }
-        var serializer = JsonSerializer.Create(settings);
+
         serializer.Serialize(obj, targetPath);
     }
 
