@@ -29,7 +29,7 @@ public record Bplist : IPlaylist
     [JsonProperty("image")]
     public string? Image { get; init; }
 
-    IReadOnlyList<IPlaylistSong> IPlaylist.Songs => Songs;
+    IReadOnlyList<IPlaylistSong?> IPlaylist.Songs => Songs;
 }
 
 public record BplistSong : IPlaylistSong

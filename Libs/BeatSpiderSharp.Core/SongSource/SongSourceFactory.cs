@@ -1,16 +1,20 @@
-﻿using BeatSaberPlaylistsLib;
-using BeatSaberPlaylistsLib.Blist;
-using BeatSaberPlaylistsLib.Legacy;
-using BeatSaberPlaylistsLib.Types;
+﻿using System.IO.Compression;
 using BeatSpiderSharp.Extensions;
 using BeatSpiderSharp.Models;
+using BeatSpiderSharp.Models.Playlist;
 using BeatSpiderSharp.Shared;
+using Newtonsoft.Json;
 using Serilog;
 
 namespace BeatSpiderSharp.Core.SongSource;
 
 public class SongSourceFactory : IDisposable
 {
+    private static readonly JsonSerializer PlaylistSerializer = JsonSerializer.Create(new JsonSerializerSettings
+    {
+        NullValueHandling = NullValueHandling.Ignore
+    });
+
     private HttpClient? _httpClient;
 
     private HttpClient HttpClient => _httpClient ??= HttpClientCreator.Create(new SocketsHttpHandler
@@ -58,23 +62,23 @@ public class SongSourceFactory : IDisposable
             return AsyncEnumerable.Empty<BeatSpiderSong>();
         }
 
-        var bplistHandler = new LegacyPlaylistHandler();
-        var blistHandler = new BlistPlaylistHandler();
-        var playlists = new List<IPlaylist>(playlistPaths.Count);
+        var bsrSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var hashSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var songCount = 0;
         foreach (var path in playlistPaths)
         {
             Log.Debug("Loading playlist: {PlaylistPath}", path);
 
+            IPlaylist? playlist;
             try
             {
-                IPlaylist? playlist;
                 if (Uri.TryCreate(path, UriKind.Absolute, out var uri) &&
                     (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
                 {
                     Log.Debug("Downloading playlist: {Uri}", uri);
                     var data = await HttpClient.GetByteArrayAsync(uri, cToken);
                     await using var stream = new MemoryStream(data);
-                    playlist = bplistHandler.Deserialize(stream);
+                    playlist = PlaylistSerializer.DeserializeObject<Bplist>(stream);
                 }
                 else
                 {
@@ -83,12 +87,10 @@ public class SongSourceFactory : IDisposable
                         throw new FileNotFoundException("Playlist file not found", path);
                     }
 
-                    var extension = Path.GetExtension(path);
-
-                    playlist = extension switch
+                    playlist = Path.GetExtension(path) switch
                     {
-                        ".json" or ".bplist" => bplistHandler.Deserialize(path),
-                        ".blist" => blistHandler.Deserialize(path),
+                        ".json" or ".bplist" => PlaylistSerializer.DeserializeObject<Bplist>(path),
+                        ".blist" => ReadBlist(path),
                         _ => throw new NotSupportedException($"Unknown playlist format: {path}")
                     };
                 }
@@ -97,8 +99,6 @@ public class SongSourceFactory : IDisposable
                 {
                     throw new InvalidOperationException($"Playlist deserialized to null: {path}");
                 }
-
-                playlists.Add(playlist);
             }
             catch (OperationCanceledException)
             {
@@ -109,32 +109,55 @@ public class SongSourceFactory : IDisposable
                 Log.Error(e, "Failed to load playlist: {Name}", path);
                 throw;
             }
+
+            foreach (var song in playlist.Songs)
+            {
+                if (song == null)
+                {
+                    Log.Warning("Skipping null song in playlist: {Name}", path);
+                    continue;
+                }
+
+                var hash = song.Hash;
+                const string prefix = IPlaylistSong.CUSTOM_LEVEL_PREFIX;
+                if (string.IsNullOrWhiteSpace(hash) &&
+                    song.LevelId?.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) == true)
+                {
+                    hash = song.LevelId[prefix.Length..];
+                }
+
+                var hasKey = !string.IsNullOrWhiteSpace(song.Key);
+                var hasHash = !string.IsNullOrWhiteSpace(hash);
+                if (hasKey)
+                {
+                    bsrSet.Add(song.Key!);
+                }
+
+                if (hasHash)
+                {
+                    hashSet.Add(hash!);
+                }
+
+                if (hasKey || hasHash)
+                {
+                    songCount++;
+                }
+                else
+                {
+                    Log.Warning("Playlist song with neither key nor hash encountered");
+                }
+            }
         }
 
-        var bsrSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var hashSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var playlistSong in playlists.SelectMany(playlist => playlist))
-        {
-            var hasKey = !string.IsNullOrWhiteSpace(playlistSong.Key);
-            var hasHash = !string.IsNullOrWhiteSpace(playlistSong.Hash);
-            if (hasKey)
-            {
-                bsrSet.Add(playlistSong.Key!);
-            }
-
-            if (hasHash)
-            {
-                hashSet.Add(playlistSong.Hash!);
-            }
-
-            if (!hasKey && !hasHash)
-            {
-                Log.Warning("Playlist song with neither key nor hash encountered");
-            }
-        }
-
-        Log.Information("Loaded {SongCount} songs from {PlaylistCount} playlists", bsrSet.Count + hashSet.Count,
-            playlists.Count);
+        Log.Information("Loaded {SongCount} songs from {PlaylistCount} playlists", songCount, playlistPaths.Count);
         return allSongs.Where(song => bsrSet.Contains(song.Bsr) || hashSet.Contains(song.Hash));
+    }
+
+    private static Blist? ReadBlist(string path)
+    {
+        using var archive = ZipFile.OpenRead(path);
+        var entry = archive.GetEntry("playlist.json") ?? throw new InvalidDataException("Blist has no playlist.json");
+        using var stream = entry.Open();
+        return PlaylistSerializer.DeserializeObject<Blist>(stream);
     }
 }

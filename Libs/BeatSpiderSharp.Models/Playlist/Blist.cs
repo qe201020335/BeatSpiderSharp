@@ -26,7 +26,7 @@ public record Blist : IPlaylist
     [JsonProperty("customData")]
     public Dictionary<string, object>? CustomData { get; init; }
 
-    IReadOnlyList<IPlaylistSong> IPlaylist.Songs => Maps;
+    IReadOnlyList<IPlaylistSong?> IPlaylist.Songs => Maps;
 }
 
 public record BlistMap : IPlaylistSong

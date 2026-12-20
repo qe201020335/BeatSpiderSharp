@@ -8,5 +8,5 @@ public interface IPlaylist
 
     string? Description { get; }
 
-    IReadOnlyList<IPlaylistSong> Songs { get; }
+    IReadOnlyList<IPlaylistSong?> Songs { get; }
 }
