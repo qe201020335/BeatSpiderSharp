@@ -1,9 +1,8 @@
 ﻿using System.Reflection;
-using BeatSaberPlaylistsLib.Legacy;
-using BeatSpiderSharp.Extensions;
+using BeatSpiderSharp.Core.Utilities;
 using BeatSpiderSharp.Models;
-using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
+using BeatSpiderSharp.Models.Playlist;
+using BeatSpiderSharp.Shared;
 using Serilog;
 using SixLabors.Fonts;
 using SixLabors.ImageSharp;
@@ -21,57 +20,34 @@ public class PlaylistExporter
         string targetPath, CancellationToken cToken)
     {
         Log.Information("Exporting playlist {Name}", title);
-        var playlist = new LegacyPlaylist(title, title, string.IsNullOrWhiteSpace(author) ? null : author)
-        {
-            Description = description, 
-            ReadOnly = true
-        };
 
         await using var coverStream = await GetCoverAsync(title, cToken);
-        playlist.SetCover(coverStream);
+        using var cover = new MemoryStream();
+        await coverStream.CopyToAsync(cover, cToken);
 
-        // TODO add preset to playlist
-        // playlist.SetCustomData("BeatSpiderSharpPreset", "TODO");
+        // TODO add preset to playlist customData
+        var playlist = new Bplist
+        {
+            Title = title,
+            Author = string.IsNullOrWhiteSpace(author) ? null : author,
+            Description = description,
+            CustomData = new Dictionary<string, object>
+            {
+                ["ReadOnly"] = true,
+                ["GeneratedBy"] = $"BeatSpiderSharp {Constants.PROJECT_URL}"
+            },
+            // Uppercase key and hash plus the derived level id, as BeatSaberPlaylistsLib wrote them
+            Songs = songs.Select(song => new BplistSong
+            {
+                Key = song.Bsr.ToUpperInvariant(),
+                SongName = song.BeatSaverSong.Metadata?.SongName,
+                Hash = song.Hash.ToUpperInvariant(),
+                LevelId = IPlaylistSong.CUSTOM_LEVEL_PREFIX + song.Hash.ToUpperInvariant()
+            }).ToList(),
+            Image = "base64," + Convert.ToBase64String(cover.ToArray())
+        };
 
-        foreach (var song in songs)
-        {
-            playlist.Add(song.Hash, song.BeatSaverSong.Metadata?.SongName, song.Bsr, null);
-        }
-        
-        Log.Debug("Saving playlist {Name} to {Target}", title, targetPath);
-
-        JsonSerializerSettings settings;
-        object obj;
-        if (PostProcess)
-        {
-            settings = new JsonSerializerSettings
-            {
-                Formatting = Formatting.None,
-                StringEscapeHandling = StringEscapeHandling.EscapeNonAscii
-            };
-            var jobj = JObject.FromObject(playlist);
-            var descProp = jobj.Property("playlistTitle");
-            if (descProp != null)
-            {
-                var jsongs = jobj.Property("songs");
-                if (jsongs != null)
-                {
-                    jsongs.Remove();
-                    descProp.AddBeforeSelf(jsongs);
-                }
-            }
-            obj = jobj;
-        }
-        else
-        {
-            settings = new JsonSerializerSettings
-            {
-                Formatting = Formatting.Indented,
-            };
-            obj = playlist;
-        }
-        var serializer = JsonSerializer.Create(settings);
-        serializer.Serialize(obj, targetPath);
+        PlaylistLoader.SavePlaylist(playlist, targetPath, PostProcess);
     }
 
     private static async Task<Stream> GetCoverAsync(string name, CancellationToken cToken)

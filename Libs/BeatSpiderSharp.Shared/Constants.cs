@@ -5,6 +5,8 @@ namespace BeatSpiderSharp.Shared;
 
 public static class Constants
 {
+    public const string PROJECT_URL = "https://github.com/qe201020335/BeatSpiderSharp";
+
     public static readonly SemanticVersion Version;
 
     static Constants() => Version = GetVersion();

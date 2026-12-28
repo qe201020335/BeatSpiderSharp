@@ -17,6 +17,11 @@ public static class JsonExtensions
 
         Log.Debug("Deserializing {Type} from {Path}", typeof(T).Name, path);
         using var stream = File.OpenRead(path);
+        return serializer.DeserializeObject<T>(stream);
+    }
+
+    public static T? DeserializeObject<T>(this JsonSerializer serializer, Stream stream) where T : class
+    {
         using var reader = new StreamReader(stream, Encoding.UTF8);
         using var jsonReader = new JsonTextReader(reader);
         return serializer.Deserialize<T>(jsonReader);
