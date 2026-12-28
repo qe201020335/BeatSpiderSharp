@@ -35,7 +35,8 @@ public static class LinqExtensions
             return byKey != 0 ? byKey : y.Index.CompareTo(x.Index); // later element loses on equal key
         });
 
-        var heap = new PriorityQueue<TSource, (TKey Key, int Index)>(count + 1, worstFirst);
+        // count can be far larger than the source, so cap what we reserve up front
+        var heap = new PriorityQueue<TSource, (TKey Key, int Index)>(Math.Min(count, 1000), worstFirst);
         var index = 0;
 
         await foreach (var item in source.WithCancellation(ct))
