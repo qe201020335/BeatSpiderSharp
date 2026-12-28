@@ -71,6 +71,7 @@ public static class PlaylistLoader
 
         EscapeAllChars(jobj.Property("playlistAuthor"));
         EscapeAllChars(jobj.Property("playlistDescription"));
+        EscapeAllChars((jobj["customData"] as JObject)?.Property("GeneratedBy"));
 
         PostProcessSerializer.Serialize(jobj, path);
     }

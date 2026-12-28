@@ -149,13 +149,14 @@ These rules are easy to get backwards; check them before touching filter code.
   `BeatSpiderRunner` is what triggers cleanup. Nothing currently *reads* `TempFolder` or `DataFolder`; the download
   path builds its own scratch directories. Wire new temp usage through `SpecialFolders` rather than adding another.
 - Playlists use our own models in `Models/Playlist` (`Bplist`, `Blist`), loaded and saved by `PlaylistLoader` in Core;
-  there is no playlist library. Without post-processing, the `.bplist` we write is deliberately byte-identical to what
-  BeatSaberPlaylistsLib wrote: uppercased key and hash, `levelid` as `custom_level_{HASH}`, `customData.ReadOnly`, a
-  `base64,`-prefixed cover. Newtonsoft writes properties in declaration order, so the order of the model properties
-  *is* the file's field order. Both models implement `IPlaylist` / `IPlaylistSong` (explicitly where member names
-  differ, which also keeps them out of the JSON), so loading treats every format the same. Reading ignores unknown
-  fields (other tools add their own) and only uses key and hash, taking the hash from a `custom_level_` level id when
-  a song has none. `.blist` (a zip holding `playlist.json` plus the cover file) is read-only.
+  there is no playlist library. Apart from the `customData.GeneratedBy` credit, the `.bplist` we write without
+  post-processing is deliberately byte-identical to what BeatSaberPlaylistsLib wrote: uppercased key and hash,
+  `levelid` as `custom_level_{HASH}`, `customData.ReadOnly`, a `base64,`-prefixed cover. Newtonsoft writes properties
+  in declaration order, so the order of the model properties *is* the file's field order. Both models implement
+  `IPlaylist` / `IPlaylistSong` (explicitly where member names differ, which also keeps them out of the JSON), so
+  loading treats every format the same. Reading ignores unknown fields (other tools add their own) and only uses key
+  and hash, taking the hash from a `custom_level_` level id when a song has none. `.blist` (a zip holding
+  `playlist.json` plus the cover file) is read-only.
   `PostProcessPlaylist` makes the playlist info hard to find and strip with a text editor.
 - `PlaylistExporter` embeds `Assets/cover.png` and `Assets/font.ttf` as manifest resources and renders the playlist
   name onto the cover, auto-scaling the font. The resource names are hardcoded strings; renaming the assets breaks it.

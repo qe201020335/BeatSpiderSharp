@@ -2,6 +2,7 @@
 using BeatSpiderSharp.Core.Utilities;
 using BeatSpiderSharp.Models;
 using BeatSpiderSharp.Models.Playlist;
+using BeatSpiderSharp.Shared;
 using Serilog;
 using SixLabors.Fonts;
 using SixLabors.ImageSharp;
@@ -30,7 +31,11 @@ public class PlaylistExporter
             Title = title,
             Author = string.IsNullOrWhiteSpace(author) ? null : author,
             Description = description,
-            CustomData = new Dictionary<string, object> { ["ReadOnly"] = true },
+            CustomData = new Dictionary<string, object>
+            {
+                ["ReadOnly"] = true,
+                ["GeneratedBy"] = $"BeatSpiderSharp {Constants.PROJECT_URL}"
+            },
             // Uppercase key and hash plus the derived level id, as BeatSaberPlaylistsLib wrote them
             Songs = songs.Select(song => new BplistSong
             {
