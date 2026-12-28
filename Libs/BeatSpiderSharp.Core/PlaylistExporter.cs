@@ -1,9 +1,7 @@
 ﻿using System.Reflection;
-using BeatSpiderSharp.Extensions;
+using BeatSpiderSharp.Core.Utilities;
 using BeatSpiderSharp.Models;
 using BeatSpiderSharp.Models.Playlist;
-using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
 using Serilog;
 using SixLabors.Fonts;
 using SixLabors.ImageSharp;
@@ -44,33 +42,7 @@ public class PlaylistExporter
             Image = "base64," + Convert.ToBase64String(cover.ToArray())
         };
 
-        Log.Debug("Saving playlist {Name} to {Target}", title, targetPath);
-
-        var serializer = JsonSerializer.Create(new JsonSerializerSettings
-        {
-            NullValueHandling = NullValueHandling.Ignore,
-            Formatting = PostProcess ? Formatting.None : Formatting.Indented,
-            StringEscapeHandling = PostProcess ? StringEscapeHandling.EscapeNonAscii : StringEscapeHandling.Default
-        });
-
-        object obj = playlist;
-        if (PostProcess)
-        {
-            var jobj = JObject.FromObject(playlist, serializer);
-            var descProp = jobj.Property("playlistTitle");
-            if (descProp != null)
-            {
-                var jsongs = jobj.Property("songs");
-                if (jsongs != null)
-                {
-                    jsongs.Remove();
-                    descProp.AddBeforeSelf(jsongs);
-                }
-            }
-            obj = jobj;
-        }
-
-        serializer.Serialize(obj, targetPath);
+        PlaylistLoader.SavePlaylist(playlist, targetPath, PostProcess);
     }
 
     private static async Task<Stream> GetCoverAsync(string name, CancellationToken cToken)

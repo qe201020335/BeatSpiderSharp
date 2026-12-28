@@ -148,8 +148,8 @@ These rules are easy to get backwards; check them before touching filter code.
   latter on dispose. `BeatSpider` implements `IDisposable` explicitly — the `using var beatSpider = ...` in
   `BeatSpiderRunner` is what triggers cleanup. Nothing currently *reads* `TempFolder` or `DataFolder`; the download
   path builds its own scratch directories. Wire new temp usage through `SpecialFolders` rather than adding another.
-- Playlists use our own models in `Models/Playlist` (`Bplist`, `Blist`), read by `SongSourceFactory` and written by
-  `PlaylistExporter`; there is no playlist library. The `.bplist` we write is deliberately byte-identical to what
+- Playlists use our own models in `Models/Playlist` (`Bplist`, `Blist`), loaded and saved by `PlaylistLoader` in
+  Core; there is no playlist library. The `.bplist` we write is deliberately byte-identical to what
   BeatSaberPlaylistsLib wrote: uppercased key and hash, `levelid` as `custom_level_{HASH}`, `customData.ReadOnly`, a
   `base64,`-prefixed cover. Newtonsoft writes properties in declaration order, so the order of the model properties
   *is* the file's field order. Both models implement `IPlaylist` / `IPlaylistSong` (explicitly where member names

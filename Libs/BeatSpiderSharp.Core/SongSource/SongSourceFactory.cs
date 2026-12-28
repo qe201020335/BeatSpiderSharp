@@ -1,20 +1,14 @@
-﻿using System.IO.Compression;
+﻿using BeatSpiderSharp.Core.Utilities;
 using BeatSpiderSharp.Extensions;
 using BeatSpiderSharp.Models;
 using BeatSpiderSharp.Models.Playlist;
 using BeatSpiderSharp.Shared;
-using Newtonsoft.Json;
 using Serilog;
 
 namespace BeatSpiderSharp.Core.SongSource;
 
 public class SongSourceFactory : IDisposable
 {
-    private static readonly JsonSerializer PlaylistSerializer = JsonSerializer.Create(new JsonSerializerSettings
-    {
-        NullValueHandling = NullValueHandling.Ignore
-    });
-
     private HttpClient? _httpClient;
 
     private HttpClient HttpClient => _httpClient ??= HttpClientCreator.Create(new SocketsHttpHandler
@@ -69,7 +63,7 @@ public class SongSourceFactory : IDisposable
         {
             Log.Debug("Loading playlist: {PlaylistPath}", path);
 
-            IPlaylist? playlist;
+            IPlaylist playlist;
             try
             {
                 if (Uri.TryCreate(path, UriKind.Absolute, out var uri) &&
@@ -78,26 +72,11 @@ public class SongSourceFactory : IDisposable
                     Log.Debug("Downloading playlist: {Uri}", uri);
                     var data = await HttpClient.GetByteArrayAsync(uri, cToken);
                     await using var stream = new MemoryStream(data);
-                    playlist = PlaylistSerializer.DeserializeObject<Bplist>(stream);
+                    playlist = PlaylistLoader.LoadBplist(stream);
                 }
                 else
                 {
-                    if (!File.Exists(path))
-                    {
-                        throw new FileNotFoundException("Playlist file not found", path);
-                    }
-
-                    playlist = Path.GetExtension(path) switch
-                    {
-                        ".json" or ".bplist" => PlaylistSerializer.DeserializeObject<Bplist>(path),
-                        ".blist" => ReadBlist(path),
-                        _ => throw new NotSupportedException($"Unknown playlist format: {path}")
-                    };
-                }
-
-                if (playlist == null)
-                {
-                    throw new InvalidOperationException($"Playlist deserialized to null: {path}");
+                    playlist = PlaylistLoader.LoadPlaylist(path);
                 }
             }
             catch (OperationCanceledException)
@@ -151,13 +130,5 @@ public class SongSourceFactory : IDisposable
 
         Log.Information("Loaded {SongCount} songs from {PlaylistCount} playlists", songCount, playlistPaths.Count);
         return allSongs.Where(song => bsrSet.Contains(song.Bsr) || hashSet.Contains(song.Hash));
-    }
-
-    private static Blist? ReadBlist(string path)
-    {
-        using var archive = ZipFile.OpenRead(path);
-        var entry = archive.GetEntry("playlist.json") ?? throw new InvalidDataException("Blist has no playlist.json");
-        using var stream = entry.Open();
-        return PlaylistSerializer.DeserializeObject<Blist>(stream);
     }
 }
