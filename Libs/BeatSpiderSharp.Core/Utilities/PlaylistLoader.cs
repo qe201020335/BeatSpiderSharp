@@ -46,6 +46,9 @@ public static class PlaylistLoader
         return Deserialize<Blist>(entryStream);
     }
 
+    /// <param name="playlist">The playlist to save.</param>
+    /// <param name="path">The target file, overwritten if it exists.</param>
+    /// <param name="postProcess">Make the playlist info hard to find and strip with a text editor.</param>
     public static void SavePlaylist(Bplist playlist, string path, bool postProcess)
     {
         Log.Debug("Saving playlist {Name} to {Target}", playlist.Title, path);
@@ -57,15 +60,27 @@ public static class PlaylistLoader
         }
 
         var jobj = JObject.FromObject(playlist, PostProcessSerializer);
-        var titleProp = jobj.Property("playlistTitle");
+        // Put songs before title, author and description, with image at the end,
+        // so the info sits between the two long values
         var songsProp = jobj.Property("songs");
-        if (titleProp != null && songsProp != null)
+        if (songsProp != null)
         {
             songsProp.Remove();
-            titleProp.AddBeforeSelf(songsProp);
+            jobj.AddFirst(songsProp);
         }
 
+        EscapeAllChars(jobj.Property("playlistAuthor"));
+        EscapeAllChars(jobj.Property("playlistDescription"));
+
         PostProcessSerializer.Serialize(jobj, path);
+    }
+
+    private static void EscapeAllChars(JProperty? property)
+    {
+        if (property?.Value.Type != JTokenType.String) return;
+
+        var escaped = string.Concat(property.Value.Value<string>()!.Select(c => $"\\u{(int) c:x4}"));
+        property.Value = new JRaw($"\"{escaped}\"");
     }
 
     private static T Deserialize<T>(Stream stream) where T : class =>
