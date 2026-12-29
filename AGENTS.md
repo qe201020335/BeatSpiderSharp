@@ -166,10 +166,11 @@ These rules are easy to get backwards; check them before touching filter code.
   word, so `BreaksInsideWord` decides that itself: a break is mid-word only between two letters/digits of a script
   that spaces its words. Background and font default to the embedded `Assets/cover.png` and `Assets/font.ttf`
   (WenQuanYi Micro Hei, CJK); the resource names are hardcoded strings, renaming the assets breaks it. It takes
-  streams, not paths, so it can later run in a browser GUI. Its static constructor replaces RichTextKit's global
-  `FontFallback.CharacterMatcher` so missing glyphs fall back to the embedded font first, then system fonts. Only
-  glyphs the embedded font lacks (emoji, Thai...) can differ across machines, and a browser has no system fonts to
-  take them from.
+  streams, not paths, so it can later run in a browser GUI. A custom font must be loaded once with `LoadTypeface` and
+  reused, because RichTextKit never releases a typeface it has seen. Its static constructor replaces RichTextKit's
+  global `FontFallback.CharacterMatcher` so missing glyphs fall back to the embedded font first, then system fonts.
+  Only glyphs the embedded font lacks (emoji, Thai...) can differ across machines, and a browser has no system fonts
+  to take them from.
 - Legacy conversion is deliberately strict: it throws `LegacyConversionException` rather than silently dropping a
   setting it cannot represent (BeastSaber source, thumbnail tags, BeatSaver search keywords/start page, multi-mod
   exclusions, unparseable mapper URLs) or one it cannot reconcile (a merged min/max range that inverts, an input

@@ -52,25 +52,21 @@ public static class CoverRenderer
     /// </summary>
     /// <param name="title">Text to draw, a blank title draws nothing.</param>
     /// <param name="background">Image to draw on, the built-in cover when null.</param>
-    /// <param name="font">Font file to draw with, the built-in font when null.</param>
-    public static byte[] Render(string title, Stream? background = null, Stream? font = null)
+    /// <param name="typeface">Font to draw with, the built-in font when null.</param>
+    /// <remarks>
+    /// Load a custom font once with <see cref="LoadTypeface"/> and reuse it, RichTextKit caches every typeface it sees
+    /// and never releases them.
+    /// </remarks>
+    public static byte[] Render(string title, Stream? background = null, SKTypeface? typeface = null)
     {
         using var bitmap = background is null ? DecodeEmbeddedBackground() : Decode(background);
-        var typeface = font is null ? EmbeddedTypeface.Value : LoadTypeface(font);
-        try
+        if (!string.IsNullOrWhiteSpace(title))
         {
-            if (!string.IsNullOrWhiteSpace(title))
-            {
-                DrawTitle(bitmap, title, typeface);
-            }
+            DrawTitle(bitmap, title, typeface ?? EmbeddedTypeface.Value);
+        }
 
-            using var data = bitmap.Encode(SKEncodedImageFormat.Jpeg, 100);
-            return data.ToArray();
-        }
-        finally
-        {
-            if (font is not null) typeface.Dispose();
-        }
+        using var data = bitmap.Encode(SKEncodedImageFormat.Jpeg, 100);
+        return data.ToArray();
     }
 
     private static void DrawTitle(SKBitmap bitmap, string title, SKTypeface typeface)
@@ -189,7 +185,7 @@ public static class CoverRenderer
         return SKBitmap.Decode(codec, info) ?? throw new ArgumentException("Could not decode background image");
     }
 
-    private static SKTypeface LoadTypeface(Stream stream)
+    public static SKTypeface LoadTypeface(Stream stream)
     {
         using var data = SKData.Create(stream);
         return SKTypeface.FromData(data) ?? throw new ArgumentException("Unsupported font file");
