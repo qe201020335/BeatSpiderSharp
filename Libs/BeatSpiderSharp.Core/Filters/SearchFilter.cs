@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using BeatSpiderSharp.Core.Interfaces;
 using BeatSpiderSharp.Models;
+using BeatSpiderSharp.Models.BeatSaver;
 using BeatSpiderSharp.Models.Preset.FilterOptions;
 using Serilog;
 
@@ -31,7 +32,8 @@ namespace BeatSpiderSharp.Core.Filters;
 /// </summary>
 public class SearchFilter : ISongFilter
 {
-    private readonly SearchOptions _options;
+    // One getter per text field enabled in the options
+    private readonly List<Func<Song, string?>> _fields = [];
 
     private readonly List<Regex> _regexTerms;
 
@@ -39,7 +41,6 @@ public class SearchFilter : ISongFilter
 
     public SearchFilter(SearchOptions options)
     {
-        _options = options;
         if (!options)
         {
             _regexTerms = [];
@@ -58,49 +59,29 @@ public class SearchFilter : ISongFilter
                 Exclusions = t.Exclusions.Select(e => e.ToLowerInvariant()).ToList()
             })
             .ToList();
+
+        if (options.SearchTitle) _fields.Add(map => map.Name);
+        if (options.SearchSongName)
+        {
+            _fields.Add(map => map.Metadata?.SongName);
+            _fields.Add(map => map.Metadata?.SongSubName);
+        }
+
+        if (options.SearchAuthor) _fields.Add(map => map.Metadata?.SongAuthorName);
+        if (options.SearchMapper) _fields.Add(map => map.Metadata?.LevelAuthorName);
+        if (options.SearchDescription) _fields.Add(map => map.Description);
     }
 
     public bool FilterSong(BeatSpiderSong song)
     {
-        if (!_options || (_advanceTerms.Count == 0 && _regexTerms.Count == 0)) return true;
-        var map = song.BeatSaverSong;
-        var meta = map.Metadata;
+        if (_fields.Count == 0 || (_advanceTerms.Count == 0 && _regexTerms.Count == 0)) return true;
 
-        var haystack = new List<string>(5);
-        if (_options.SearchTitle && !string.IsNullOrWhiteSpace(map.Name))
-        {
-            haystack.Add(map.Name.ToLowerInvariant());
-        }
-
-        if (_options.SearchSongName)
-        {
-            if (!string.IsNullOrWhiteSpace(meta?.SongName))
-            {
-                haystack.Add(meta.SongName.ToLowerInvariant());
-            }
-
-            if (!string.IsNullOrWhiteSpace(meta?.SongSubName))
-            {
-                haystack.Add(meta.SongSubName.ToLowerInvariant());
-            }
-        }
-
-        if (_options.SearchAuthor && !string.IsNullOrWhiteSpace(meta?.SongAuthorName))
-        {
-            haystack.Add(meta.SongAuthorName.ToLowerInvariant());
-        }
-
-        if (_options.SearchMapper && !string.IsNullOrWhiteSpace(meta?.LevelAuthorName))
-        {
-            haystack.Add(meta.LevelAuthorName.ToLowerInvariant());
-        }
-
-        if (_options.SearchDescription && !string.IsNullOrWhiteSpace(map.Description))
-        {
-            haystack.Add(map.Description.ToLowerInvariant());
-        }
-
-        if (haystack.Count == 0) return true;
+        // A song with no text in any enabled field has nothing to match, so it is excluded
+        var haystack = _fields
+            .Select(field => field(song.BeatSaverSong))
+            .Where(text => !string.IsNullOrWhiteSpace(text))
+            .Select(text => text!.ToLowerInvariant())
+            .ToList();
 
         var matched = _regexTerms.Any(rx => haystack.Any(rx.IsMatch))
                       || _advanceTerms.Any(term => haystack.Any(text => MatchesAdvance(term, text)));

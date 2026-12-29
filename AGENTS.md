@@ -67,7 +67,7 @@ Easy to get backwards, check before touching filter code.
 - `LevelDetailFilter`: characteristics and difficulties narrow the list of difficulties first, then at least **one**
   remaining difficulty must satisfy all other options by itself.
 - `SearchFilter`: passes if **any** regex or advance term matches **any** enabled field. Also passes when there are no
-  terms, or when the song has no text in the enabled fields.
+  terms or no enabled fields. A song with no text in the enabled fields is excluded.
 - A default `FilterConfig` is not pass-all: `AutoMapper` is enabled and excludes auto-mapped songs.
 - `Downloads` and `Plays` throw when enabled, BeatSaver no longer reports them. `Chinese` is not implemented and filters
   nothing.
