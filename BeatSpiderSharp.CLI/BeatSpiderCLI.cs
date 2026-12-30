@@ -31,7 +31,6 @@ public class BeatSpiderCLI(bool verbose) : BeatSpider(verbose)
         }
 #endif
         configuration
-            // .WriteTo.File("BeatSpiderCLI.log", rollingInterval: RollingInterval.Day)
             .WriteTo.Console();
     }
 
