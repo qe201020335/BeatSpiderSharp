@@ -8,22 +8,14 @@ using Serilog;
 
 namespace BeatSpiderSharp.Core;
 
-public abstract class BeatSpider : IDisposable
+public class BeatSpider(Preset preset)
 {
     /// <summary>
     /// Whether to provide extra, verbose information about the run.
     /// </summary>
     public bool Verbose { get; init; }
 
-    protected SpecialFolders SpecialFolders { get; } = new();
-
-    void IDisposable.Dispose()
-    {
-        SpecialFolders.Dispose();
-        GC.SuppressFinalize(this);
-    }
-
-    protected IAsyncEnumerable<BeatSpiderSong> FilterSongs(IAsyncEnumerable<BeatSpiderSong> songs, Preset preset)
+    public IAsyncEnumerable<BeatSpiderSong> FilterSongs(IAsyncEnumerable<BeatSpiderSong> songs)
     {
         var detailFilterOptions = preset.FilterOptions;
         if (detailFilterOptions.Count == 0)
@@ -39,8 +31,7 @@ public abstract class BeatSpider : IDisposable
         return songs.Where(song => detailFilters.Any(filter => filter.FilterSong(song)));
     }
 
-    protected async Task<int> OutputSongsAsync(IAsyncEnumerable<BeatSpiderSong> songs, Preset preset,
-        CancellationToken cToken)
+    public async Task<int> OutputSongsAsync(IAsyncEnumerable<BeatSpiderSong> songs, CancellationToken cToken)
     {
         var output = preset.Output;
 

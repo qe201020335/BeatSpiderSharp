@@ -139,7 +139,7 @@ internal class BeatSpiderRunner : RunnerBase
             Verbose = parseResult.GetRequiredValue(_verbose)
         };
 
-        using var beatSpider = new BeatSpiderCLI { Verbose = options.Verbose };
+        var beatSpider = new BeatSpiderCLI();
 
         return await beatSpider.RunAsync(options, cancellationToken);
     }

@@ -14,7 +14,7 @@ using Serilog;
 
 namespace BeatSpiderSharp.CLI;
 
-public class BeatSpiderCLI : BeatSpider
+public class BeatSpiderCLI
 {
     private static void SetupLogging(bool verbose)
     {
@@ -179,9 +179,10 @@ public class BeatSpiderCLI : BeatSpider
         }
 
         Log.Information("Starting filtering for preset: {Preset}", preset.Name);
-        var filteredSongs = FilterSongs(allSongs, preset);
+        var beatSpider = new BeatSpider(preset) { Verbose = options.Verbose };
+        var filteredSongs = beatSpider.FilterSongs(allSongs);
 
-        var count = await OutputSongsAsync(filteredSongs, preset, cToken);
+        var count = await beatSpider.OutputSongsAsync(filteredSongs, cToken);
         Log.Information("Filtered songs: {Count}", count);
         return 0;
     }
