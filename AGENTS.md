@@ -20,7 +20,7 @@ Boundaries:
 - Core must stay front-end agnostic: no console code or console packages, a GUI will reuse it.
 - `BeatSpider` (Core) is the pipeline, front ends use it as is: `FilterSongsAsync` reads the cache and returns the
   matches, `OutputAsync` exports and downloads them. A front end can show the matches in between.
-- `BeatSpiderCLI` does the rest: logger setup, preset loading, option overrides, output checks, opening the cache.
+- `BeatSpiderCLI` does the rest: logger setup, preset loading, option overrides, opening the cache.
 - `SpecialFolders` (temp and config folders) is unused for now, it is kept for the GUI.
 - The CLI never calls the BeatSaver API. It only downloads map zips (URLs come from the cache) and playlist URLs.
 
@@ -49,7 +49,8 @@ dotnet run --project BeatSpiderSharp.CLI -- -i preset.json -s cache.json.gz -z -
   `OrderByDescending().Take()`.
 - **Option overrides**: `-o`/`-O` only redirect an output the preset enables, they never enable one. `bool?` options
   default to `null` to tell "not specified" from "false".
-- **Output directories** must already exist, the tool does not create them.
+- **Output directories** must already exist, the tool does not create them. Front ends call `ValidateOutput` before
+  filtering, after their own overrides.
 - **Playlist input**: a local `.json`/`.bplist`/`.blist`, or an `http(s)` URL which is always parsed as bplist. One that
   fails to load aborts the run.
 - **Raw songs**: `Song.LatestVersion` throws when there are no versions. Filter with

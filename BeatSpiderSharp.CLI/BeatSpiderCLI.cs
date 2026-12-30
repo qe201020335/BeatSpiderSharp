@@ -53,6 +53,11 @@ public class BeatSpiderCLI
                 Log.Error("{Message}: {Reason}", e.Message, e.InnerException.Message);
             }
 
+            if (e is InvalidOutputException { Path: not null } invalidOutput)
+            {
+                Log.Error("Path: {Path}", invalidOutput.Path);
+            }
+
             Log.Debug(e, "Exception details");
             return 1;
         }
@@ -110,16 +115,13 @@ public class BeatSpiderCLI
         }
 
         OverwriteOptions(preset, options);
-        if (!VerifyOutput(preset.Output))
-        {
-            Log.Error("Output configuration is invalid");
-            return 1;
-        }
+
+        var beatSpider = new BeatSpider(preset) { Verbose = options.Verbose };
+        beatSpider.ValidateOutput();
 
         Log.Information("Loading songs from cached data");
         await using var songCache = OpenSongCache(options);
 
-        var beatSpider = new BeatSpider(preset) { Verbose = options.Verbose };
         var songs = await beatSpider.FilterSongsAsync(songCache, cToken);
         Log.Information("Filtered songs: {Count}", songs.Length);
 
@@ -199,38 +201,5 @@ public class BeatSpiderCLI
                 output.SongDownload.UseLocalZips = options.UseLocalZips.Value;
             }
         }
-    }
-
-    private static bool VerifyOutput(OutputConfig output)
-    {
-        if (output.Playlist.SavePlaylist)
-        {
-            if (string.IsNullOrWhiteSpace(output.Playlist.PlaylistDirectory))
-            {
-                Log.Warning("Playlist output is enabled but no path is specified");
-            }
-            else if (!Directory.Exists(output.Playlist.PlaylistDirectory))
-            {
-                Log.Error("Playlist output path doesn't exist or is not a directory: {Path}",
-                    output.Playlist.PlaylistDirectory);
-                return false;
-            }
-        }
-
-        if (output.SongDownload.DownloadSongs)
-        {
-            if (string.IsNullOrWhiteSpace(output.SongDownload.DownloadPath))
-            {
-                Log.Warning("Song download is enabled but no path is specified");
-            }
-            else if (!Directory.Exists(output.SongDownload.DownloadPath))
-            {
-                Log.Error("Song download path doesn't exist or is not a directory: {Path}",
-                    output.SongDownload.DownloadPath);
-                return false;
-            }
-        }
-
-        return true;
     }
 }

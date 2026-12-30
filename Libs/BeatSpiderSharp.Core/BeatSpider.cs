@@ -20,6 +20,30 @@ public class BeatSpider(Preset preset)
     public bool Verbose { get; init; }
 
     /// <summary>
+    /// Checks that the enabled outputs can be used. Call it once the preset is final, before filtering.
+    /// </summary>
+    /// <exception cref="InvalidOutputException">An enabled output is not usable</exception>
+    public void ValidateOutput()
+    {
+        var playlist = preset.Output.Playlist;
+        if (playlist.SavePlaylist && !Directory.Exists(playlist.PlaylistDirectory))
+        {
+            throw new InvalidOutputException("Playlist directory does not exist", playlist.PlaylistDirectory);
+        }
+
+        var download = preset.Output.SongDownload;
+        if (download.DownloadSongs && !Directory.Exists(download.DownloadPath))
+        {
+            throw new InvalidOutputException("Song download directory does not exist", download.DownloadPath);
+        }
+
+        if (download.DownloadSongs && string.IsNullOrWhiteSpace(download.FolderNameTemplate))
+        {
+            throw new InvalidOutputException("Song folder name template is empty");
+        }
+    }
+
+    /// <summary>
     /// Finds the songs in the cache matching the preset, in output order with the sort and count limit applied.
     /// </summary>
     /// <param name="songCache">Song cache JSON, already decompressed. It is left open.</param>
@@ -56,6 +80,8 @@ public class BeatSpider(Preset preset)
     /// </summary>
     public async Task OutputAsync(BeatSpiderSong[] songs, CancellationToken cToken)
     {
+        ValidateOutput();
+
         var output = preset.Output;
 
         if (output.Playlist.SavePlaylist)

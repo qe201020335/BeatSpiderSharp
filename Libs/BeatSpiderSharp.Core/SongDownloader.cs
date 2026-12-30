@@ -45,25 +45,7 @@ public partial class SongDownloader(SongDownloadConfig config) : IDisposable
     public async Task<IReadOnlyCollection<BeatSpiderSong>> DownloadSongs(BeatSpiderSong[] songs,
         CancellationToken token)
     {
-        if (string.IsNullOrEmpty(config.DownloadPath))
-        {
-            Log.Error("Output directory path is empty");
-            return songs;
-        }
-
         _outDir = Path.GetFullPath(config.DownloadPath);
-        if (!Directory.Exists(_outDir))
-        {
-            Log.Error("Output directory does not exist: {OutputDir}", _outDir);
-            return songs;
-        }
-
-        if (string.IsNullOrWhiteSpace(config.FolderNameTemplate))
-        {
-            Log.Warning("Folder name template is empty");
-            return songs;
-        }
-
         Log.Information("Downloading songs to {Path}", _outDir);
 
         if (config.UseLocalZips || config.SaveZips)
