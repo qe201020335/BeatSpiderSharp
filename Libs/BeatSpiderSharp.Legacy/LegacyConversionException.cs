@@ -1,7 +1,9 @@
-﻿namespace BeatSpiderSharp.Legacy;
+﻿using BeatSpiderSharp.Models.Exceptions;
+
+namespace BeatSpiderSharp.Legacy;
 
 public class LegacyConversionException(string message, string? targetName = null, Exception? innerException = null)
-    : Exception(message, innerException)
+    : BeatSpiderException(message, innerException)
 {
     public string? TargetName { get; } = targetName;
 
