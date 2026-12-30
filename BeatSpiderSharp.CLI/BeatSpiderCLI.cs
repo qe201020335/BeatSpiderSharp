@@ -1,15 +1,10 @@
 ﻿using System.IO.Compression;
 using BeatSpiderSharp.Core;
-using BeatSpiderSharp.Core.SongSource;
 using BeatSpiderSharp.Core.Utilities;
-using BeatSpiderSharp.Extensions;
 using BeatSpiderSharp.Legacy;
 using BeatSpiderSharp.Models;
-using BeatSpiderSharp.Models.BeatSaver;
-using BeatSpiderSharp.Models.Enums;
 using BeatSpiderSharp.Models.Preset;
 using BeatSpiderSharp.Shared;
-using Newtonsoft.Json;
 using Serilog;
 
 namespace BeatSpiderSharp.CLI;
@@ -136,37 +131,15 @@ public class BeatSpiderCLI
         }
 
         Log.Information("Loading songs from cached data");
-        Stream songDataStream = File.OpenRead(options.SongCachePath);
-        if (options.GZipCacheData)
-        {
-            songDataStream = new GZipStream(songDataStream, CompressionMode.Decompress);
-        }
+        await using Stream songCache = options.GZipCacheData
+            ? new GZipStream(File.OpenRead(options.SongCachePath), CompressionMode.Decompress)
+            : File.OpenRead(options.SongCachePath);
 
-        await using var jsonReader = new JsonTextReader(new StreamReader(songDataStream));
-        var serializer = JsonSerializer.Create(new JsonSerializerSettings
-        {
-#if DEBUG
-            MissingMemberHandling = MissingMemberHandling.Error
-#endif
-        });
-
-        Log.Information("Loading song inputs");
-        var allSongs = serializer
-            .DeserializeArrayAsync<Song>(jsonReader, ["docs"], cToken)
-            .Where(BeatSpiderSong.ValidateBeatSaverSong)
-            .Select(song => BeatSpiderSong.FromBeatSaverSong(song!));
-
-        using var songSourceFactory = new SongSourceFactory();
+        var beatSpider = new BeatSpider(preset) { Verbose = options.Verbose };
+        BeatSpiderSong[] songs;
         try
         {
-            allSongs = preset.Input.Source switch
-            {
-                SongInputSource.Playlists => await songSourceFactory.CreateFromPlaylists(preset.Input.Playlists,
-                    allSongs, cToken),
-                SongInputSource.ManualInput => SongSourceFactory.CreateFromManualSongInput(preset.Input.ManualInput,
-                    allSongs),
-                _ => allSongs
-            };
+            songs = await beatSpider.FilterSongsAsync(songCache, cToken);
         }
         catch (OperationCanceledException)
         {
@@ -174,16 +147,13 @@ public class BeatSpiderCLI
         }
         catch (Exception e)
         {
-            Log.Error(e, "Failed to load song input sources");
+            Log.Error(e, "Failed to filter songs");
             return 1;
         }
 
-        Log.Information("Starting filtering for preset: {Preset}", preset.Name);
-        var beatSpider = new BeatSpider(preset) { Verbose = options.Verbose };
-        var filteredSongs = beatSpider.FilterSongs(allSongs);
+        Log.Information("Filtered songs: {Count}", songs.Length);
 
-        var count = await beatSpider.OutputSongsAsync(filteredSongs, cToken);
-        Log.Information("Filtered songs: {Count}", count);
+        await beatSpider.OutputAsync(songs, cToken);
         return 0;
     }
 

@@ -18,8 +18,10 @@ Keep this file short: only what the code does not make obvious. Update it when s
 Boundaries:
 
 - Core must stay front-end agnostic: no console code or console packages, a GUI will reuse it.
-- `BeatSpider` (Core, abstract) has the filter and output stages. `BeatSpiderCLI` subclasses it and does the rest:
-  logger setup, preset loading, option overrides, opening the cache, narrowing by input source.
+- `BeatSpider` (Core) is the pipeline, front ends use it as is: `FilterSongsAsync` reads the cache and returns the
+  matches, `OutputAsync` exports and downloads them. A front end can show the matches in between.
+- `BeatSpiderCLI` does the rest: logger setup, preset loading, option overrides, output checks, opening the cache.
+- `SpecialFolders` (temp and config folders) is unused for now, it is kept for the GUI.
 - The CLI never calls the BeatSaver API. It only downloads map zips (URLs come from the cache) and playlist URLs.
 
 ## Build and run

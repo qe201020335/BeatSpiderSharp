@@ -1,9 +1,12 @@
 ﻿using BeatSpiderSharp.Core.Filters;
+using BeatSpiderSharp.Core.SongSource;
 using BeatSpiderSharp.Core.Utilities;
 using BeatSpiderSharp.Extensions;
 using BeatSpiderSharp.Models;
+using BeatSpiderSharp.Models.BeatSaver;
 using BeatSpiderSharp.Models.Enums;
 using BeatSpiderSharp.Models.Preset;
+using Newtonsoft.Json;
 using Serilog;
 
 namespace BeatSpiderSharp.Core;
@@ -15,7 +18,91 @@ public class BeatSpider(Preset preset)
     /// </summary>
     public bool Verbose { get; init; }
 
-    public IAsyncEnumerable<BeatSpiderSong> FilterSongs(IAsyncEnumerable<BeatSpiderSong> songs)
+    /// <summary>
+    /// Finds the songs in the cache matching the preset, in output order with the sort and count limit applied.
+    /// </summary>
+    /// <param name="songCache">Song cache JSON, already decompressed. It is left open.</param>
+    public async Task<BeatSpiderSong[]> FilterSongsAsync(Stream songCache, CancellationToken cToken)
+    {
+        using var streamReader = new StreamReader(songCache, leaveOpen: true);
+        await using var jsonReader = new JsonTextReader(streamReader);
+
+        Log.Information("Loading song inputs");
+        var allSongs = ReadSongs(jsonReader, cToken);
+        var inputSongs = await SelectInputAsync(allSongs, cToken);
+
+        Log.Information("Starting filtering for preset: {Preset}", preset.Name);
+        var matchedSongs = ApplyFilters(inputSongs);
+        var result = await SortAndLimitAsync(matchedSongs, cToken);
+
+        if (Verbose)
+        {
+            LogIncludedSongs(result);
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Saves the playlist and downloads the songs, whichever the preset enables.
+    /// </summary>
+    public async Task OutputAsync(BeatSpiderSong[] songs, CancellationToken cToken)
+    {
+        var output = preset.Output;
+
+        if (output.Playlist.SavePlaylist)
+        {
+            var template = output.Playlist.FileNameTemplate;
+            var playlistFileName = string.IsNullOrWhiteSpace(template)
+                ? $"{preset.Name} ({DateTime.Today:yyyy-MM-dd}).bplist"
+                : template.Replace(Templates.DATE, DateTime.Today.ToString("yyyy-MM-dd")) + ".bplist";
+            playlistFileName = FileUtils.SanitizeFileName(playlistFileName, '_');
+            var playlistPath = Path.Combine(output.Playlist.PlaylistDirectory, playlistFileName);
+            var exporter = new PlaylistExporter { PostProcess = output.Playlist.PostProcessPlaylist };
+            exporter.Export(songs, preset.Name, preset.Author, preset.Description, playlistPath);
+        }
+
+        if (output.SongDownload.DownloadSongs)
+        {
+            using var songDownloader = new SongDownloader(output.SongDownload);
+            var failed = await songDownloader.DownloadSongs(songs, cToken);
+            if (failed.Count > 0)
+            {
+                Log.Warning("Failed to download {Count} songs", failed.Count);
+                Log.Warning("Failed to download songs: {Failed}", failed);
+            }
+        }
+    }
+
+    private static IAsyncEnumerable<BeatSpiderSong> ReadSongs(JsonTextReader jsonReader, CancellationToken cToken)
+    {
+        var serializer = JsonSerializer.Create(new JsonSerializerSettings
+        {
+#if DEBUG
+            MissingMemberHandling = MissingMemberHandling.Error
+#endif
+        });
+
+        return serializer
+            .DeserializeArrayAsync<Song>(jsonReader, ["docs"], cToken)
+            .Where(BeatSpiderSong.ValidateBeatSaverSong)
+            .Select(song => BeatSpiderSong.FromBeatSaverSong(song!));
+    }
+
+    private async Task<IAsyncEnumerable<BeatSpiderSong>> SelectInputAsync(IAsyncEnumerable<BeatSpiderSong> songs,
+        CancellationToken cToken)
+    {
+        var input = preset.Input;
+        using var songSourceFactory = new SongSourceFactory();
+        return input.Source switch
+        {
+            SongInputSource.Playlists => await songSourceFactory.CreateFromPlaylists(input.Playlists, songs, cToken),
+            SongInputSource.ManualInput => SongSourceFactory.CreateFromManualSongInput(input.ManualInput, songs),
+            _ => songs
+        };
+    }
+
+    private IAsyncEnumerable<BeatSpiderSong> ApplyFilters(IAsyncEnumerable<BeatSpiderSong> songs)
     {
         var detailFilterOptions = preset.FilterOptions;
         if (detailFilterOptions.Count == 0)
@@ -31,79 +118,53 @@ public class BeatSpider(Preset preset)
         return songs.Where(song => detailFilters.Any(filter => filter.FilterSong(song)));
     }
 
-    public async Task<int> OutputSongsAsync(IAsyncEnumerable<BeatSpiderSong> songs, CancellationToken cToken)
+    private async Task<BeatSpiderSong[]> SortAndLimitAsync(IAsyncEnumerable<BeatSpiderSong> songs,
+        CancellationToken cToken)
     {
         var output = preset.Output;
 
         var sortByRating = output.SortType == SortType.Rating;
         var limit = output is { LimitSongs: true, MaxSongs: > 0 } ? output.MaxSongs.Value : (int?)null;
 
-        BeatSpiderSong[] consolidated;
         if (sortByRating && limit.HasValue)
         {
             Log.Information("Selecting top {Count} songs by rating", limit.Value);
-            consolidated = await songs.TakeTopByAsync(limit.Value, song => song.BeatSaverSong.Stats?.Score, ct: cToken);
+            return await songs.TakeTopByAsync(limit.Value, song => song.BeatSaverSong.Stats?.Score, ct: cToken);
         }
-        else
+
+        if (sortByRating)
+        {
+            Log.Information("Sorting songs by rating");
+            songs = songs.OrderByDescending(song => song.BeatSaverSong.Stats?.Score);
+        }
+
+        if (limit.HasValue)
+        {
+            Log.Information("Applying count limit: {Count}", limit.Value);
+            songs = songs.Take(limit.Value);
+        }
+
+        return await songs.ToArrayAsync(cToken);
+    }
+
+    private void LogIncludedSongs(BeatSpiderSong[] songs)
+    {
+        var sortByRating = preset.Output.SortType == SortType.Rating;
+        foreach (var song in songs)
         {
             if (sortByRating)
             {
-                Log.Information("Sorting songs by rating");
-                songs = songs.OrderByDescending(song => song.BeatSaverSong.Stats?.Score);
+                Log.Verbose("Song {Bsr} ({Title} - {Mapper}) included at {Rating:P} rating",
+                    song.Bsr,
+                    song.BeatSaverSong.Metadata?.SongName,
+                    song.BeatSaverSong.Uploader?.Name, song.BeatSaverSong.Stats?.Score);
             }
-
-            if (limit.HasValue)
+            else
             {
-                Log.Information("Applying count limit: {Count}", limit.Value);
-                songs = songs.Take(limit.Value);
-            }
-
-            consolidated = await songs.ToArrayAsync(cToken);
-        }
-
-        if (Verbose)
-        {
-            foreach (var song in consolidated)
-            {
-                if (sortByRating)
-                {
-                    Log.Verbose("Song {Bsr} ({Title} - {Mapper}) included at {Rating:P} rating",
-                        song.Bsr,
-                        song.BeatSaverSong.Metadata?.SongName,
-                        song.BeatSaverSong.Uploader?.Name, song.BeatSaverSong.Stats?.Score);
-                }
-                else
-                {
-                    Log.Verbose("Song {Bsr} ({Title} - {Mapper}) included", song.Bsr,
-                        song.BeatSaverSong.Metadata?.SongName,
-                        song.BeatSaverSong.Uploader?.Name);
-                }
+                Log.Verbose("Song {Bsr} ({Title} - {Mapper}) included", song.Bsr,
+                    song.BeatSaverSong.Metadata?.SongName,
+                    song.BeatSaverSong.Uploader?.Name);
             }
         }
-
-        if (output.Playlist.SavePlaylist)
-        {
-            var template = output.Playlist.FileNameTemplate;
-            var playlistFileName = string.IsNullOrWhiteSpace(template)
-                ? $"{preset.Name} ({DateTime.Today:yyyy-MM-dd}).bplist"
-                : template.Replace(Templates.DATE, DateTime.Today.ToString("yyyy-MM-dd")) + ".bplist";
-            playlistFileName = FileUtils.SanitizeFileName(playlistFileName, '_');
-            var playlistPath = Path.Combine(output.Playlist.PlaylistDirectory, playlistFileName);
-            var exporter = new PlaylistExporter { PostProcess = output.Playlist.PostProcessPlaylist };
-            exporter.Export(consolidated, preset.Name, preset.Author, preset.Description, playlistPath);
-        }
-
-        if (output.SongDownload.DownloadSongs)
-        {
-            using var songDownloader = new SongDownloader(output.SongDownload);
-            var failed = await songDownloader.DownloadSongs(consolidated, cToken);
-            if (failed.Count > 0)
-            {
-                Log.Warning("Failed to download {Count} songs", failed.Count);
-                Log.Warning("Failed to download songs: {Failed}", failed);
-            }
-        }
-
-        return consolidated.Length;
     }
 }
