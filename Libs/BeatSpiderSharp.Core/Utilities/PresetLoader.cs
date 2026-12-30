@@ -1,4 +1,5 @@
 ﻿using BeatSpiderSharp.Extensions;
+using BeatSpiderSharp.Models.Exceptions;
 using BeatSpiderSharp.Models.Preset;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
@@ -15,15 +16,30 @@ public static class PresetLoader
         Converters = [new StringEnumConverter()]
     });
     
-    public static Preset? LoadPreset(string path)
+    public static Preset LoadPreset(string path)
     {
         Log.Information("Loading preset from {Path}", path);
-        return PresetSerializer.DeserializeObject<Preset>(path);
+        try
+        {
+            return PresetSerializer.DeserializeObject<Preset>(path) ??
+                   throw new InvalidDataException("Preset is empty");
+        }
+        catch (Exception e)
+        {
+            throw new PresetLoadException(path, e);
+        }
     }
 
     public static void SavePreset(Preset preset, string path)
     {
         Log.Information("Writing preset to {Path}", path);
-        PresetSerializer.Serialize(preset, path);
+        try
+        {
+            PresetSerializer.Serialize(preset, path);
+        }
+        catch (Exception e)
+        {
+            throw new PresetSaveException(path, e);
+        }
     }
 }

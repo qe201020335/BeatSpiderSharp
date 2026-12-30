@@ -2,7 +2,7 @@
 using BeatSpiderSharp.Core;
 using BeatSpiderSharp.Core.Utilities;
 using BeatSpiderSharp.Legacy;
-using BeatSpiderSharp.Models;
+using BeatSpiderSharp.Models.Exceptions;
 using BeatSpiderSharp.Models.Preset;
 using BeatSpiderSharp.Shared;
 using Serilog;
@@ -38,6 +38,28 @@ public class BeatSpiderCLI
         Log.Debug("Options: {@Options}", options);
 #endif
 
+        try
+        {
+            return await RunPresetAsync(options, cToken);
+        }
+        catch (BeatSpiderException e)
+        {
+            if (e.InnerException is null)
+            {
+                Log.Error("{Message}", e.Message);
+            }
+            else
+            {
+                Log.Error("{Message}: {Reason}", e.Message, e.InnerException.Message);
+            }
+
+            Log.Debug(e, "Exception details");
+            return 1;
+        }
+    }
+
+    private static async Task<int> RunPresetAsync(BeatSpiderOptions options, CancellationToken cToken)
+    {
         Preset preset;
 
         if (options.InputIsLegacy)
@@ -45,29 +67,7 @@ public class BeatSpiderCLI
             // allow empty author
             var author = options.PresetAuthor ?? Environment.UserName;
 
-            try
-            {
-                var p = LegacyPresetLoader.LoadAndConvertLegacyPreset(options.InputPreset, author);
-                if (p == null)
-                {
-                    Log.Error("Failed to load legacy preset");
-                    return 1;
-                }
-
-                preset = p;
-            }
-            catch (LegacyConversionException e)
-            {
-                Log.Error(e.InnerException, "Failed to convert legacy preset: {Message}", e.Message);
-                Log.Debug(e, "Legacy conversion exception details");
-                return 1;
-            }
-            catch (Exception e)
-            {
-                Log.Error(e, "Unexpected error while loading legacy preset: {Message}", e.Message);
-                return 1;
-            }
-
+            preset = LegacyPresetLoader.LoadAndConvertLegacyPreset(options.InputPreset, author);
             cToken.ThrowIfCancellationRequested();
 
             if (!string.IsNullOrWhiteSpace(options.SaveConvertedPresetPath))
@@ -94,16 +94,9 @@ public class BeatSpiderCLI
         }
         else
         {
-            var p = PresetLoader.LoadPreset(options.InputPreset);
+            preset = PresetLoader.LoadPreset(options.InputPreset);
             cToken.ThrowIfCancellationRequested();
 
-            if (p == null)
-            {
-                Log.Error("Failed to load preset");
-                return 1;
-            }
-
-            preset = p;
             if (!string.IsNullOrWhiteSpace(options.SaveConvertedPresetPath))
             {
                 Log.Warning("Cannot save converted preset when input is not a legacy preset");
@@ -123,41 +116,31 @@ public class BeatSpiderCLI
             return 1;
         }
 
-        // load songs
-        if (!File.Exists(options.SongCachePath))
-        {
-            Log.Error("Song cache file not found");
-            return 1;
-        }
-
         Log.Information("Loading songs from cached data");
-        await using Stream songCache = options.GZipCacheData
-            ? new GZipStream(File.OpenRead(options.SongCachePath), CompressionMode.Decompress)
-            : File.OpenRead(options.SongCachePath);
+        await using var songCache = OpenSongCache(options);
 
         var beatSpider = new BeatSpider(preset) { Verbose = options.Verbose };
-        BeatSpiderSong[] songs;
-        try
-        {
-            songs = await beatSpider.FilterSongsAsync(songCache, cToken);
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception e)
-        {
-            Log.Error(e, "Failed to filter songs");
-            return 1;
-        }
-
+        var songs = await beatSpider.FilterSongsAsync(songCache, cToken);
         Log.Information("Filtered songs: {Count}", songs.Length);
 
         await beatSpider.OutputAsync(songs, cToken);
         return 0;
     }
 
-    private void OverwriteOptions(Preset preset, BeatSpiderOptions options)
+    private static Stream OpenSongCache(BeatSpiderOptions options)
+    {
+        try
+        {
+            var stream = File.OpenRead(options.SongCachePath);
+            return options.GZipCacheData ? new GZipStream(stream, CompressionMode.Decompress) : stream;
+        }
+        catch (Exception e)
+        {
+            throw new SongCacheException(e);
+        }
+    }
+
+    private static void OverwriteOptions(Preset preset, BeatSpiderOptions options)
     {
         preset.Author = options.PresetAuthor ?? preset.Author;
 
@@ -218,7 +201,7 @@ public class BeatSpiderCLI
         }
     }
 
-    private bool VerifyOutput(OutputConfig output)
+    private static bool VerifyOutput(OutputConfig output)
     {
         if (output.Playlist.SavePlaylist)
         {

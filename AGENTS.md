@@ -71,8 +71,8 @@ Easy to get backwards, check before touching filter code.
 - `SearchFilter`: passes if **any** regex or advance term matches **any** enabled field. Also passes when there are no
   terms or no enabled fields. A song with no text in the enabled fields is excluded.
 - A default `FilterConfig` is not pass-all: `AutoMapper` is enabled and excludes auto-mapped songs.
-- `Downloads` and `Plays` throw when enabled, BeatSaver no longer reports them. `Chinese` is not implemented and filters
-  nothing.
+- `Downloads` and `Plays` throw when enabled, BeatSaver does not keep track of them and always reports zero. `Chinese`
+  is not implemented and filters nothing.
 
 ## Conventions
 
@@ -81,6 +81,8 @@ Easy to get backwards, check before touching filter code.
 - Newtonsoft.Json only, never `System.Text.Json`. BeatSaver and playlist models name fields with `[JsonProperty]`, new
   presets use the C# property names as is.
 - Serilog's static `Log` with message templates, never interpolated strings. Per-song exclusion reasons are `Verbose`.
+- Failures the user can act on are thrown as a `BeatSpiderException` subclass (`Models/Exceptions`), the front end
+  decides how to show them. Don't log them in Core as well, and never return error strings. Anything else is a bug.
 - Create every `HttpClient` with `HttpClientCreator`, it sets the `User-Agent`.
 - Compare paths with `FileUtils.PathComparer`, clean file names with `FileUtils.SanitizeFileName`.
 - Debug builds throw where Release ignores: unknown JSON fields in the cache or legacy presets, unknown difficulties and

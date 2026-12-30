@@ -3,6 +3,7 @@ using BeatSpiderSharp.Core.Interfaces;
 using BeatSpiderSharp.Core.Utilities;
 using BeatSpiderSharp.Models;
 using BeatSpiderSharp.Models.Enums;
+using BeatSpiderSharp.Models.Exceptions;
 using BeatSpiderSharp.Models.Preset.FilterOptions;
 using Serilog;
 
@@ -15,9 +16,16 @@ public class SongDetailFilter : ISongFilter
     public SongDetailFilter(SongDetailOptions options)
     {
         _options = options;
-        if (options.Downloads.Enable || options.Plays.Enable)
+        if (options.Downloads)
         {
-            throw new Exception("Downloads and Plays filters are not supported as BeatSaver do not keep track of them");
+            throw new InvalidFilterException(nameof(options.Downloads),
+                "Downloads filter is not supported, BeatSaver does not keep track of downloads");
+        }
+
+        if (options.Plays)
+        {
+            throw new InvalidFilterException(nameof(options.Plays),
+                "Plays filter is not supported, BeatSaver does not keep track of plays");
         }
     }
 

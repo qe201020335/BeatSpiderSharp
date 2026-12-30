@@ -5,6 +5,7 @@ using BeatSpiderSharp.Extensions;
 using BeatSpiderSharp.Models;
 using BeatSpiderSharp.Models.BeatSaver;
 using BeatSpiderSharp.Models.Enums;
+using BeatSpiderSharp.Models.Exceptions;
 using BeatSpiderSharp.Models.Preset;
 using Newtonsoft.Json;
 using Serilog;
@@ -27,20 +28,27 @@ public class BeatSpider(Preset preset)
         using var streamReader = new StreamReader(songCache, leaveOpen: true);
         await using var jsonReader = new JsonTextReader(streamReader);
 
-        Log.Information("Loading song inputs");
-        var allSongs = ReadSongs(jsonReader, cToken);
-        var inputSongs = await SelectInputAsync(allSongs, cToken);
-
-        Log.Information("Starting filtering for preset: {Preset}", preset.Name);
-        var matchedSongs = ApplyFilters(inputSongs);
-        var result = await SortAndLimitAsync(matchedSongs, cToken);
-
-        if (Verbose)
+        try
         {
-            LogIncludedSongs(result);
-        }
+            Log.Information("Loading song inputs");
+            var allSongs = ReadSongs(jsonReader, cToken);
+            var inputSongs = await SelectInputAsync(allSongs, cToken);
 
-        return result;
+            Log.Information("Starting filtering for preset: {Preset}", preset.Name);
+            var matchedSongs = ApplyFilters(inputSongs);
+            var result = await SortAndLimitAsync(matchedSongs, cToken);
+
+            if (Verbose)
+            {
+                LogIncludedSongs(result);
+            }
+
+            return result;
+        }
+        catch (Exception e) when (e is JsonException or IOException or InvalidDataException)
+        {
+            throw new SongCacheException(e);
+        }
     }
 
     /// <summary>

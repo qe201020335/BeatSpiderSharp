@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using BeatSpiderSharp.Extensions;
 using BeatSpiderSharp.Models;
 using BeatSpiderSharp.Models.Enums;
+using BeatSpiderSharp.Models.Exceptions;
 using BeatSpiderSharp.Models.Preset;
 using BeatSpiderSharp.Models.Preset.FilterOptions;
 using Newtonsoft.Json;
@@ -24,13 +25,9 @@ public static partial class LegacyPresetLoader
 #endif
     });
 
-    public static Preset? LoadAndConvertLegacyPreset(string path, string author)
+    public static Preset LoadAndConvertLegacyPreset(string path, string author)
     {
         var legacy = LoadLegacyPreset(path);
-        if (legacy is null)
-        {
-            return null;
-        }
 #if DEBUG
         SaveLegacyPreset(legacy, $"./{Path.GetFileName(path)}.legacy.saved.json");
 #endif
@@ -41,15 +38,22 @@ public static partial class LegacyPresetLoader
         }
         catch (Exception e) when (e is not LegacyConversionException)
         {
-            Log.Error(e, "Unexpected exception when converting legacy preset");
             throw new LegacyConversionException("Failed to convert legacy preset", innerException: e);
         }
     }
 
-    internal static LegacyPreset? LoadLegacyPreset(string path)
+    internal static LegacyPreset LoadLegacyPreset(string path)
     {
         Log.Information("Loading legacy preset from {Path}", path);
-        return LegacySerializer.DeserializeObject<LegacyPreset>(path);
+        try
+        {
+            return LegacySerializer.DeserializeObject<LegacyPreset>(path) ??
+                   throw new InvalidDataException("Preset is empty");
+        }
+        catch (Exception e)
+        {
+            throw new PresetLoadException(path, e);
+        }
     }
 
     internal static void SaveLegacyPreset(LegacyPreset preset, string path)

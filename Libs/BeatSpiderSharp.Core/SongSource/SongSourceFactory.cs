@@ -1,6 +1,7 @@
 ﻿using BeatSpiderSharp.Core.Utilities;
 using BeatSpiderSharp.Extensions;
 using BeatSpiderSharp.Models;
+using BeatSpiderSharp.Models.Exceptions;
 using BeatSpiderSharp.Models.Playlist;
 using BeatSpiderSharp.Shared;
 using Serilog;
@@ -79,14 +80,13 @@ public class SongSourceFactory : IDisposable
                     playlist = PlaylistLoader.LoadPlaylist(path);
                 }
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (cToken.IsCancellationRequested)
             {
                 throw;
             }
             catch (Exception e)
             {
-                Log.Error(e, "Failed to load playlist: {Name}", path);
-                throw;
+                throw new PlaylistLoadException(path, e);
             }
 
             foreach (var song in playlist.Songs)

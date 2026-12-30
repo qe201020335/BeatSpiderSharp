@@ -9,12 +9,6 @@ public static class JsonExtensions
 {
     public static T? DeserializeObject<T>(this JsonSerializer serializer, string path) where T : class
     {
-        if (!File.Exists(path))
-        {
-            Log.Error("File {Path} does not exist", path);
-            return null;
-        }
-
         Log.Debug("Deserializing {Type} from {Path}", typeof(T).Name, path);
         using var stream = File.OpenRead(path);
         return serializer.DeserializeObject<T>(stream);
@@ -61,6 +55,9 @@ public static class JsonExtensions
             var item = serializer.Deserialize<T>(reader);
             if (item != null) yield return item;
         }
+
+        throw new JsonSerializationException("Input ended before the array was closed", reader.Path, reader.LineNumber,
+            reader.LinePosition, null);
     }
 
     private static async Task<bool> TryAdvanceToPropertyAsync(JsonReader reader, string propertyName,

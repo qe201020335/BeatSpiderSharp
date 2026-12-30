@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using BeatSpiderSharp.Core.Interfaces;
 using BeatSpiderSharp.Models;
 using BeatSpiderSharp.Models.BeatSaver;
+using BeatSpiderSharp.Models.Exceptions;
 using BeatSpiderSharp.Models.Preset.FilterOptions;
 using Serilog;
 
@@ -49,7 +50,7 @@ public class SearchFilter : ISongFilter
         }
 
         _regexTerms = options.RegexPatterns
-            .Select(p => new Regex(p, RegexOptions.Compiled | RegexOptions.IgnoreCase))
+            .Select(CompileRegex)
             .ToList();
 
         _advanceTerms = options.AdvanceTerms
@@ -70,6 +71,19 @@ public class SearchFilter : ISongFilter
         if (options.SearchAuthor) _fields.Add(map => map.Metadata?.SongAuthorName);
         if (options.SearchMapper) _fields.Add(map => map.Metadata?.LevelAuthorName);
         if (options.SearchDescription) _fields.Add(map => map.Description);
+    }
+
+    private static Regex CompileRegex(string pattern)
+    {
+        try
+        {
+            return new Regex(pattern, RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        }
+        catch (ArgumentException e)
+        {
+            throw new InvalidFilterException(nameof(SearchOptions.RegexPatterns),
+                $"Invalid regex in the search filter: {pattern}", e);
+        }
     }
 
     public bool FilterSong(BeatSpiderSong song)
