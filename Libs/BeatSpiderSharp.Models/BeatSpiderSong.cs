@@ -1,4 +1,5 @@
-﻿using BeatSpiderSharp.Models.BeatSaver;
+﻿using System.Diagnostics.CodeAnalysis;
+using BeatSpiderSharp.Models.BeatSaver;
 
 namespace BeatSpiderSharp.Models;
 
@@ -26,7 +27,7 @@ public class BeatSpiderSong
         };
     }
 
-    public static bool ValidateBeatSaverSong(Song? song) =>
+    public static bool ValidateBeatSaverSong([NotNullWhen(true)] Song? song) =>
         song != null && !string.IsNullOrWhiteSpace(song.Id)
                      && song.Versions.Count > 0
                      && !string.IsNullOrWhiteSpace(song.LatestVersion.Hash);
