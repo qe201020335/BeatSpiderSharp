@@ -78,11 +78,13 @@ public class BeatSpider(Preset preset)
     /// <summary>
     /// Saves the playlist and downloads the songs, whichever the preset enables.
     /// </summary>
-    public async Task OutputAsync(BeatSpiderSong[] songs, CancellationToken cToken)
+    public async Task<OutputResult> OutputAsync(BeatSpiderSong[] songs, CancellationToken cToken)
     {
         ValidateOutput();
 
         var output = preset.Output;
+        string? playlistPath = null;
+        IReadOnlyCollection<BeatSpiderSong> failedSongs = [];
 
         if (output.Playlist.SavePlaylist)
         {
@@ -91,7 +93,7 @@ public class BeatSpider(Preset preset)
                 ? $"{preset.Name} ({DateTime.Today:yyyy-MM-dd}).bplist"
                 : template.Replace(Templates.DATE, DateTime.Today.ToString("yyyy-MM-dd")) + ".bplist";
             playlistFileName = FileUtils.SanitizeFileName(playlistFileName, '_');
-            var playlistPath = Path.Combine(output.Playlist.PlaylistDirectory, playlistFileName);
+            playlistPath = Path.Combine(output.Playlist.PlaylistDirectory, playlistFileName);
             var exporter = new PlaylistExporter { PostProcess = output.Playlist.PostProcessPlaylist };
             exporter.Export(songs, preset.Name, preset.Author, preset.Description, playlistPath);
         }
@@ -99,13 +101,10 @@ public class BeatSpider(Preset preset)
         if (output.SongDownload.DownloadSongs)
         {
             using var songDownloader = new SongDownloader(output.SongDownload);
-            var failed = await songDownloader.DownloadSongs(songs, cToken);
-            if (failed.Count > 0)
-            {
-                Log.Warning("Failed to download {Count} songs", failed.Count);
-                Log.Warning("Failed to download songs: {Failed}", failed);
-            }
+            failedSongs = await songDownloader.DownloadSongs(songs, cToken);
         }
+
+        return new OutputResult(playlistPath, failedSongs);
     }
 
     private static IAsyncEnumerable<BeatSpiderSong> ReadSongs(JsonTextReader jsonReader, CancellationToken cToken)

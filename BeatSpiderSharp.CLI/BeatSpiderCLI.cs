@@ -125,7 +125,12 @@ public class BeatSpiderCLI
         var songs = await beatSpider.FilterSongsAsync(songCache, cToken);
         Log.Information("Filtered songs: {Count}", songs.Length);
 
-        await beatSpider.OutputAsync(songs, cToken);
+        var result = await beatSpider.OutputAsync(songs, cToken);
+        if (result.FailedSongs.Count > 0)
+        {
+            Log.Warning("Failed to download {Count} songs: {Failed}", result.FailedSongs.Count, result.FailedSongs);
+        }
+
         return 0;
     }
 

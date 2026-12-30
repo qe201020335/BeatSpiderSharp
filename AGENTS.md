@@ -53,6 +53,7 @@ dotnet run --project BeatSpiderSharp.CLI -- -i preset.json -s cache.json.gz -z -
   filtering, after their own overrides.
 - **Playlist input**: a local `.json`/`.bplist`/`.blist`, or an `http(s)` URL which is always parsed as bplist. One that
   fails to load aborts the run.
+- **Song downloads** that fail don't abort the run, they are in the `OutputResult` and the CLI still exits with 0.
 - **Raw songs**: `Song.LatestVersion` throws when there are no versions. Filter with
   `BeatSpiderSong.ValidateBeatSaverSong` first.
 
