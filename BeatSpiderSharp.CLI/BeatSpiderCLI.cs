@@ -14,13 +14,12 @@ using Serilog;
 
 namespace BeatSpiderSharp.CLI;
 
-public class BeatSpiderCLI(bool verbose) : BeatSpider(verbose)
+public class BeatSpiderCLI : BeatSpider
 {
-    protected override void ConfigureLogger(LoggerConfiguration configuration)
+    private static void SetupLogging(bool verbose)
     {
-        base.ConfigureLogger(configuration);
-
-        if (Verbose)
+        var configuration = new LoggerConfiguration();
+        if (verbose)
         {
             configuration.MinimumLevel.Verbose();
         }
@@ -30,12 +29,13 @@ public class BeatSpiderCLI(bool verbose) : BeatSpider(verbose)
             configuration.MinimumLevel.Debug();
         }
 #endif
-        configuration
-            .WriteTo.Console();
+        Log.Logger = configuration.WriteTo.Console().CreateLogger();
     }
 
     public async Task<int> RunAsync(BeatSpiderOptions options, CancellationToken cToken)
     {
+        SetupLogging(options.Verbose);
+
         Log.Information("BeatSpiderCLI!");
         Log.Information("Version: {Version}", Constants.Version.ToFullString());
 

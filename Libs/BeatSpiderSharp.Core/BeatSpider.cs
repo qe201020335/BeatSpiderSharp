@@ -10,26 +10,12 @@ namespace BeatSpiderSharp.Core;
 
 public abstract class BeatSpider : IDisposable
 {
+    /// <summary>
+    /// Whether to provide extra, verbose information about the run.
+    /// </summary>
+    public bool Verbose { get; init; }
+
     protected SpecialFolders SpecialFolders { get; } = new();
-
-    protected bool Verbose { get; }
-
-    protected BeatSpider(bool verbose)
-    {
-        Verbose = verbose;
-        SetupLogging();
-    }
-
-    private void SetupLogging()
-    {
-        var configuration = new LoggerConfiguration();
-        ConfigureLogger(configuration);
-        Log.Logger = configuration.CreateLogger();
-    }
-
-    protected virtual void ConfigureLogger(LoggerConfiguration configuration)
-    {
-    }
 
     void IDisposable.Dispose()
     {
