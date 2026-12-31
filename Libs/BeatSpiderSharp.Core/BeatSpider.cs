@@ -1,4 +1,5 @@
 ﻿using BeatSpiderSharp.Core.Filters;
+using BeatSpiderSharp.Core.ProgressReport;
 using BeatSpiderSharp.Core.SongSource;
 using BeatSpiderSharp.Core.Utilities;
 using BeatSpiderSharp.Extensions;
@@ -18,6 +19,11 @@ public class BeatSpider(Preset preset)
     /// Whether to provide extra, verbose information about the run.
     /// </summary>
     public bool Verbose { get; init; }
+
+    /// <summary>
+    /// Receives the progress of the run.
+    /// </summary>
+    public IProgressReporter? Progress { get; init; }
 
     /// <summary>
     /// Checks that the enabled outputs can be used. Call it once the preset is final, before filtering.
@@ -59,7 +65,9 @@ public class BeatSpider(Preset preset)
             var inputSongs = await SelectInputAsync(allSongs, cToken);
 
             Log.Information("Starting filtering for preset: {Preset}", preset.Name);
-            var matchedSongs = ApplyFilters(inputSongs);
+            Progress?.StepStarted(ProcessStep.FilteringSongs);
+            var matchedSongs = ApplyFilters(inputSongs)
+                .Tap(song => Progress?.SongMatched(song));
             var result = await SortAndLimitAsync(matchedSongs, cToken);
 
             if (Verbose)
@@ -88,6 +96,7 @@ public class BeatSpider(Preset preset)
 
         if (output.Playlist.SavePlaylist)
         {
+            Progress?.StepStarted(ProcessStep.ExportingPlaylist);
             var template = output.Playlist.FileNameTemplate;
             var playlistFileName = string.IsNullOrWhiteSpace(template)
                 ? $"{preset.Name} ({DateTime.Today:yyyy-MM-dd}).bplist"
@@ -100,7 +109,8 @@ public class BeatSpider(Preset preset)
 
         if (output.SongDownload.DownloadSongs)
         {
-            using var songDownloader = new SongDownloader(output.SongDownload);
+            Progress?.StepStarted(ProcessStep.DownloadingSongs);
+            using var songDownloader = new SongDownloader(output.SongDownload, Progress);
             failedSongs = await songDownloader.DownloadSongs(songs, cToken);
         }
 
@@ -126,6 +136,11 @@ public class BeatSpider(Preset preset)
         CancellationToken cToken)
     {
         var input = preset.Input;
+        if (input.Source == SongInputSource.Playlists)
+        {
+            Progress?.StepStarted(ProcessStep.LoadingPlaylists);
+        }
+
         using var songSourceFactory = new SongSourceFactory();
         return input.Source switch
         {

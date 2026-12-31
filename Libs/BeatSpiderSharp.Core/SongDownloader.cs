@@ -2,6 +2,7 @@
 using System.Collections.Immutable;
 using System.IO.Compression;
 using System.Text.RegularExpressions;
+using BeatSpiderSharp.Core.ProgressReport;
 using BeatSpiderSharp.Core.Utilities;
 using BeatSpiderSharp.Models;
 using BeatSpiderSharp.Models.Preset;
@@ -12,7 +13,7 @@ using Serilog;
 
 namespace BeatSpiderSharp.Core;
 
-public partial class SongDownloader(SongDownloadConfig config) : IDisposable
+public partial class SongDownloader(SongDownloadConfig config, IProgressReporter? progress = null) : IDisposable
 {
     private const int CONCURRENCY = 8;
 
@@ -89,12 +90,12 @@ public partial class SongDownloader(SongDownloadConfig config) : IDisposable
 
         await Parallel.ForEachAsync(songs, pOptions, async (song, cToken) =>
         {
+            progress?.DownloadStarted(song);
+
+            DownloadOutcome outcome;
             try
             {
-                if (!await DownloadSong(song, copiableSongs, skippingSongs, cToken))
-                {
-                    failed.Add(song);
-                }
+                outcome = await DownloadSong(song, copiableSongs, skippingSongs, cToken);
             }
             catch (OperationCanceledException) when (cToken.IsCancellationRequested)
             {
@@ -106,14 +107,22 @@ public partial class SongDownloader(SongDownloadConfig config) : IDisposable
             {
                 Log.Error(e, "Failed to download song {Song}", song);
                 Log.Debug("Song hash {SongHash}, url {Url}", song.Hash, song.BeatSaverSong.LatestVersion.DownloadURL);
+                outcome = DownloadOutcome.Failed;
+            }
+
+            if (outcome == DownloadOutcome.Failed)
+            {
                 failed.Add(song);
             }
+
+            progress?.DownloadFinished(song, outcome);
         });
         return failed;
     }
 
-    private async Task<bool> DownloadSong(BeatSpiderSong song, ImmutableDictionary<string, string>? copiableSongs,
-        ImmutableHashSet<string>? skippingSongs, CancellationToken cToken)
+    private async Task<DownloadOutcome> DownloadSong(BeatSpiderSong song,
+        ImmutableDictionary<string, string>? copiableSongs, ImmutableHashSet<string>? skippingSongs,
+        CancellationToken cToken)
     {
         Log.Verbose("Downloading song {Song} ({Hash})", song, song.Hash);
 
@@ -121,13 +130,13 @@ public partial class SongDownloader(SongDownloadConfig config) : IDisposable
         if (string.IsNullOrWhiteSpace(folderName))
         {
             Log.Error("Folder name is empty after template replacement for song {Song} ({Hash})", song, song.Hash);
-            return false;
+            return DownloadOutcome.Failed;
         }
 
         if (skippingSongs?.Contains(folderName) == true)
         {
             Log.Information("Skipping existing song {Name}", folderName);
-            return true;
+            return DownloadOutcome.Skipped;
         }
 
         var folderPath = Path.Combine(_outDir, folderName);
@@ -136,7 +145,7 @@ public partial class SongDownloader(SongDownloadConfig config) : IDisposable
             if (FileUtils.PathComparer.Equals(folderPath, sourcePath))
             {
                 Log.Warning("Local song is already in the download path, skip copying {FolderPath}", folderPath);
-                return true;
+                return DownloadOutcome.Skipped;
             }
 
             Log.Verbose("Copying local song from {Source}", sourcePath);
@@ -153,7 +162,7 @@ public partial class SongDownloader(SongDownloadConfig config) : IDisposable
                 }
 
                 Log.Information("Copied local song: {Song} ({Hash})", song, song.Hash);
-                return true;
+                return DownloadOutcome.Copied;
             }
             catch (Exception e)
             {
@@ -164,12 +173,12 @@ public partial class SongDownloader(SongDownloadConfig config) : IDisposable
         await using var stream = await GetSongStream(song.BeatSaverSong.LatestVersion.DownloadURL, song.Hash, cToken);
         if (stream is null)
         {
-            return false;
+            return DownloadOutcome.Failed;
         }
 
         await UnZipSong(stream, folderPath, song.Hash, cToken);
         Log.Information("Downloaded song: {Song} ({Hash})", song, song.Hash);
-        return true;
+        return DownloadOutcome.Downloaded;
     }
 
     [GeneratedRegex(@"[^\x00-\x7F]|\+")]
