@@ -96,7 +96,7 @@ public partial class SongDownloader(SongDownloadConfig config) : IDisposable
                     failed.Add(song);
                 }
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (cToken.IsCancellationRequested)
             {
                 Log.Warning("Download canceled for song {Song}", song);
                 failed.Add(song);
