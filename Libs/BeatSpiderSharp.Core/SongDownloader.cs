@@ -115,7 +115,7 @@ public partial class SongDownloader(SongDownloadConfig config) : IDisposable
     private async Task<bool> DownloadSong(BeatSpiderSong song, ImmutableDictionary<string, string>? copiableSongs,
         ImmutableHashSet<string>? skippingSongs, CancellationToken cToken)
     {
-        Log.Debug("Downloading song {Song} ({Hash})", song, song.Hash);
+        Log.Verbose("Downloading song {Song} ({Hash})", song, song.Hash);
 
         var folderName = GetSongFolderName(song);
         if (string.IsNullOrWhiteSpace(folderName))
@@ -139,7 +139,7 @@ public partial class SongDownloader(SongDownloadConfig config) : IDisposable
                 return true;
             }
 
-            Log.Debug("Copying local song from {Source}", sourcePath);
+            Log.Verbose("Copying local song from {Source}", sourcePath);
             try
             {
                 if (Directory.Exists(folderPath))
@@ -246,7 +246,7 @@ public partial class SongDownloader(SongDownloadConfig config) : IDisposable
             throw;
         }
 
-        Log.Debug("Saved song zip to {ZipPath}", zipPath);
+        Log.Verbose("Saved song zip to {ZipPath}", zipPath);
         return File.OpenRead(zipPath);
     }
 
