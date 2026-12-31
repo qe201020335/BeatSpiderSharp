@@ -6,6 +6,7 @@ using BeatSpiderSharp.Models.Exceptions;
 using BeatSpiderSharp.Models.Preset;
 using BeatSpiderSharp.Shared;
 using Serilog;
+using Serilog.Events;
 
 namespace BeatSpiderSharp.CLI;
 
@@ -13,18 +14,10 @@ public class BeatSpiderCLI
 {
     private static void SetupLogging(bool verbose)
     {
-        var configuration = new LoggerConfiguration();
-        if (verbose)
-        {
-            configuration.MinimumLevel.Verbose();
-        }
-#if DEBUG
-        else
-        {
-            configuration.MinimumLevel.Debug();
-        }
-#endif
-        Log.Logger = configuration.WriteTo.Console().CreateLogger();
+        Log.Logger = new LoggerConfiguration()
+            .MinimumLevel.Is(verbose ? LogEventLevel.Verbose : LogEventLevel.Debug)
+            .WriteTo.Console()
+            .CreateLogger();
     }
 
     public async Task<int> RunAsync(BeatSpiderOptions options, CancellationToken cToken)

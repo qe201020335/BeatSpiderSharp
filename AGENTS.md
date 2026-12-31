@@ -83,6 +83,7 @@ Easy to get backwards, check before touching filter code.
 - Newtonsoft.Json only, never `System.Text.Json`. BeatSaver and playlist models name fields with `[JsonProperty]`, new
   presets use the C# property names as is.
 - Serilog's static `Log` with message templates, never interpolated strings. Per-song exclusion reasons are `Verbose`.
+- Log levels never depend on the build configuration: debug logs are always on, `Verbose` needs `-v`.
 - Failures the user can act on are thrown as a `BeatSpiderException` subclass (`Models/Exceptions`), the front end
   decides how to show them. Don't log them in Core as well, and never return error strings. Anything else is a bug.
 - Create every `HttpClient` with `HttpClientCreator`, it sets the `User-Agent`.
