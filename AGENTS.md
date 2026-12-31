@@ -86,7 +86,7 @@ Easy to get backwards, check before touching filter code.
   use `Verbose` unless it is important, otherwise `Debug`.
 - Log levels never depend on the build configuration: debug logs are always on, `Verbose` needs `-v`.
 - Failures the user can act on are thrown as a `BeatSpiderException` subclass (`Models/Exceptions`), the front end
-  decides how to show them. Don't log them in Core as well, and never return error strings. Anything else is a bug.
+  decides how to show them. Don't also log them when throwing, never return error strings. Anything else is a bug.
 - Create every `HttpClient` with `HttpClientCreator`, it sets the `User-Agent`.
 - Compare paths with `FileUtils.PathComparer`, clean file names with `FileUtils.SanitizeFileName`.
 - Debug builds throw where Release ignores: unknown JSON fields in the cache or legacy presets, unknown difficulties and

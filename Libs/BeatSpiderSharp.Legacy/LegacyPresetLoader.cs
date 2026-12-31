@@ -227,8 +227,7 @@ public static partial class LegacyPresetLoader
 
         if (min.HasValue && max.HasValue && min.Value.CompareTo(max.Value) > 0)
         {
-            Log.Error("Invalid range with min greater than max. Min: {Min}, Max: {Max}", min.Value, max.Value);
-            throw new LegacyConversionException("Invalid range with min greater than max.", name);
+            throw new LegacyConversionException($"Invalid range, min {min} is greater than max {max}", name);
         }
 
         o.Enable = true;
@@ -278,10 +277,9 @@ public static partial class LegacyPresetLoader
                 states.IntersectWith(songOptions.ScoreSaberRanking.Filter);
                 if (states.Count == 0)
                 {
-                    Log.Error(
-                        "Conflicting ScoreSaber ranked filter. BeatSaver input setting and song filter has no overlap for ScoreSaber ranking status");
                     throw new LegacyConversionException(
-                        "Conflicting ScoreSaber ranked filter with BeatSaver input setting", "ScoreSaberRanking");
+                        "Conflicting ScoreSaber ranking status, no overlap between BeatSaver input and song filter",
+                        "ScoreSaberRanking");
                 }
             }
 
@@ -329,9 +327,8 @@ public static partial class LegacyPresetLoader
         {
             if (requireMods.Intersect(excludeMods).Any())
             {
-                Log.Error(
-                    "Conflicting mods requirement. BeatSaver input setting has overlap for required and excluded mods");
-                throw new LegacyConversionException("Conflicting mods requirement in BeatSaver input setting",
+                throw new LegacyConversionException(
+                    "Conflicting mods requirement in BeatSaver input setting, required and excluded mods overlap",
                     "Required/Excluded Mods");
             }
         }
@@ -346,8 +343,6 @@ public static partial class LegacyPresetLoader
                 if (!levelOptions.RequireMods.Filter.SetEquals(requireMods))
                 {
                     // to achieve this, it needs to AND the results of two OR operations
-                    Log.Error(
-                        "Unsupported mods requirement combination between BeatSaver input setting and song filter setting");
                     throw new LegacyConversionException(
                         "Unsupported mods requirement combination between BeatSaver input setting and song filter setting",
                         "Required Mods");
@@ -370,7 +365,6 @@ public static partial class LegacyPresetLoader
             if (excludeMods.Count != 1)
             {
                 // no support for this ridiculous logic
-                Log.Error("Unsupported BeatSaver excluded mods setting");
                 throw new LegacyConversionException("Unsupported BeatSaver excluded mods setting", "Excluded Mods");
             }
 
@@ -394,9 +388,9 @@ public static partial class LegacyPresetLoader
         Log.Debug("Merging ScoreSaber source setting into filter options");
         if (songOptions.ScoreSaberRanking && !songOptions.ScoreSaberRanking.SatisfiedBy(RankingStatus.Ranked))
         {
-            Log.Error("Conflicting ScoreSaber ranking status. Existing filter setting does not include {Status}",
-                RankingStatus.Ranked);
-            throw new LegacyConversionException("Conflicting ScoreSaber ranking status", "ScoreSaberRanking");
+            throw new LegacyConversionException(
+                $"Conflicting ScoreSaber ranking status, song filter does not include {RankingStatus.Ranked}",
+                "ScoreSaberRanking");
         }
 
         songOptions.ScoreSaberRanking.Enable = true;
@@ -416,9 +410,8 @@ public static partial class LegacyPresetLoader
             Log.Information("Found uploader id from mapper url: {Url}", id);
             if (options.UploaderId && !options.UploaderId.SatisfiedBy(id))
             {
-                Log.Error("Conflicting uploader id. '{Id1}' from url is not included in filter setting {Id2}", id,
-                    options.UploaderId.Filter);
-                throw new LegacyConversionException("Conflicting uploader id from url and song filter setting",
+                throw new LegacyConversionException(
+                    $"Conflicting uploader id, {id} from mapper url is not included in the song filter setting",
                     "Mapper Url");
             }
 
@@ -428,8 +421,7 @@ public static partial class LegacyPresetLoader
         }
         else
         {
-            Log.Error("Failed to find uploader id from mapper url: {Url}", url);
-            throw new LegacyConversionException("Cannot find uploader id from mapper url", "Mapper Url");
+            throw new LegacyConversionException($"Cannot find uploader id from mapper url: {url}", "Mapper Url");
         }
     }
 
