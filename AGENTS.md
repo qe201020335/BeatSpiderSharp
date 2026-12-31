@@ -21,6 +21,9 @@ Boundaries:
 - `BeatSpider` (Core) is the pipeline, front ends use it as is: `FilterSongsAsync` reads the cache and returns the
   matches, `OutputAsync` exports and downloads them. A front end can show the matches in between.
 - `BeatSpiderCLI` does the rest: logger setup, preset loading, option overrides, opening the cache.
+- `BeatSpider` reports progress through `IProgressReporter`, always optional. Per song results (included, downloaded,
+  skipped...) are logged by the front end, Core only logs problems and details. Totals are not reported, the front end
+  knows them already: the count limit is in the preset, the number of downloads is what it passes to `OutputAsync`.
 - `SpecialFolders` (temp and config folders) is unused for now, it is kept for the GUI.
 - The CLI never calls the BeatSaver API. It only downloads map zips (URLs come from the cache) and playlist URLs.
 

@@ -16,9 +16,16 @@ public interface IProgressReporter
     }
 
     /// <summary>
-    /// A song passed the filters. It can still be dropped from the result by the count limit when sorting.
+    /// A song passed the filters. It can still be dropped by the count limit when sorting.
     /// </summary>
     void SongMatched(BeatSpiderSong song)
+    {
+    }
+
+    /// <summary>
+    /// A song is in the result. Called in output order, when sorting only once all songs are scanned.
+    /// </summary>
+    void SongIncluded(BeatSpiderSong song)
     {
     }
 

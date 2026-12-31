@@ -16,11 +16,6 @@ namespace BeatSpiderSharp.Core;
 public class BeatSpider(Preset preset)
 {
     /// <summary>
-    /// Whether to provide extra, verbose information about the run.
-    /// </summary>
-    public bool Verbose { get; init; }
-
-    /// <summary>
     /// Receives the progress of the run.
     /// </summary>
     public IProgressReporter? Progress { get; init; }
@@ -68,14 +63,9 @@ public class BeatSpider(Preset preset)
             Progress?.StepStarted(ProcessStep.FilteringSongs);
             var matchedSongs = ApplyFilters(inputSongs)
                 .Tap(song => Progress?.SongMatched(song));
-            var result = await SortAndLimitAsync(matchedSongs, cToken);
-
-            if (Verbose)
-            {
-                LogIncludedSongs(result);
-            }
-
-            return result;
+            var includedSongs = (await SortAndLimitAsync(matchedSongs, cToken))
+                .Tap(song => Progress?.SongIncluded(song));
+            return await includedSongs.ToArrayAsync(cToken);
         }
         catch (Exception e) when (e is JsonException or IOException or InvalidDataException)
         {
@@ -166,7 +156,7 @@ public class BeatSpider(Preset preset)
         return songs.Where(song => detailFilters.Any(filter => filter.FilterSong(song)));
     }
 
-    private async Task<BeatSpiderSong[]> SortAndLimitAsync(IAsyncEnumerable<BeatSpiderSong> songs,
+    private async Task<IAsyncEnumerable<BeatSpiderSong>> SortAndLimitAsync(IAsyncEnumerable<BeatSpiderSong> songs,
         CancellationToken cToken)
     {
         var output = preset.Output;
@@ -177,7 +167,9 @@ public class BeatSpider(Preset preset)
         if (sortByRating && limit.HasValue)
         {
             Log.Information("Selecting top {Count} songs by rating", limit.Value);
-            return await songs.TakeTopByAsync(limit.Value, song => song.BeatSaverSong.Stats?.Score, ct: cToken);
+            var topSongs = await songs.TakeTopByAsync(limit.Value, song => song.BeatSaverSong.Stats?.Score,
+                ct: cToken);
+            return topSongs.ToAsyncEnumerable();
         }
 
         if (sortByRating)
@@ -192,27 +184,6 @@ public class BeatSpider(Preset preset)
             songs = songs.Take(limit.Value);
         }
 
-        return await songs.ToArrayAsync(cToken);
-    }
-
-    private void LogIncludedSongs(BeatSpiderSong[] songs)
-    {
-        var sortByRating = preset.Output.SortType == SortType.Rating;
-        foreach (var song in songs)
-        {
-            if (sortByRating)
-            {
-                Log.Verbose("Song {Bsr} ({Title} - {Mapper}) included at {Rating:P} rating",
-                    song.Bsr,
-                    song.BeatSaverSong.Metadata?.SongName,
-                    song.BeatSaverSong.Uploader?.Name, song.BeatSaverSong.Stats?.Score);
-            }
-            else
-            {
-                Log.Verbose("Song {Bsr} ({Title} - {Mapper}) included", song.Bsr,
-                    song.BeatSaverSong.Metadata?.SongName,
-                    song.BeatSaverSong.Uploader?.Name);
-            }
-        }
+        return songs;
     }
 }

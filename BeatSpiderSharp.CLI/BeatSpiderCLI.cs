@@ -109,7 +109,7 @@ public class BeatSpiderCLI
 
         OverwriteOptions(preset, options);
 
-        var beatSpider = new BeatSpider(preset) { Verbose = options.Verbose };
+        var beatSpider = new BeatSpider(preset) { Progress = new ConsoleProgressReporter(preset.Output.SortType) };
         beatSpider.ValidateOutput();
 
         Log.Information("Loading songs from cached data");

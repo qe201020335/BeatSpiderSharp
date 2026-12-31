@@ -124,8 +124,6 @@ public partial class SongDownloader(SongDownloadConfig config, IProgressReporter
         ImmutableDictionary<string, string>? copiableSongs, ImmutableHashSet<string>? skippingSongs,
         CancellationToken cToken)
     {
-        Log.Verbose("Downloading song {Song} ({Hash})", song, song.Hash);
-
         var folderName = GetSongFolderName(song);
         if (string.IsNullOrWhiteSpace(folderName))
         {
@@ -135,7 +133,6 @@ public partial class SongDownloader(SongDownloadConfig config, IProgressReporter
 
         if (skippingSongs?.Contains(folderName) == true)
         {
-            Log.Information("Skipping existing song {Name}", folderName);
             return DownloadOutcome.Skipped;
         }
 
@@ -161,7 +158,6 @@ public partial class SongDownloader(SongDownloadConfig config, IProgressReporter
                     FileSystem.CopyDirectory(sourcePath, folderPath);
                 }
 
-                Log.Information("Copied local song: {Song} ({Hash})", song, song.Hash);
                 return DownloadOutcome.Copied;
             }
             catch (Exception e)
@@ -177,7 +173,6 @@ public partial class SongDownloader(SongDownloadConfig config, IProgressReporter
         }
 
         await UnZipSong(stream, folderPath, song.Hash, cToken);
-        Log.Information("Downloaded song: {Song} ({Hash})", song, song.Hash);
         return DownloadOutcome.Downloaded;
     }
 
