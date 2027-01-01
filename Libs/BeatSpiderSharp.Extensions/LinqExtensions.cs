@@ -13,6 +13,18 @@ public static class LinqExtensions
     }
 
     /// <summary>
+    /// Runs <paramref name="action"/> on each element as it passes through.
+    /// </summary>
+    public static IAsyncEnumerable<TSource> Tap<TSource>(this IAsyncEnumerable<TSource> source, Action<TSource> action)
+    {
+        return source.Select(item =>
+        {
+            action(item);
+            return item;
+        });
+    }
+
+    /// <summary>
     /// Same result as <c>OrderByDescending(keySelector).Take(count)</c>, but holds only <paramref name="count"/>
     /// elements in memory instead of buffering the whole source.
     /// </summary>
