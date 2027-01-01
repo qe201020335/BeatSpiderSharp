@@ -119,11 +119,19 @@ public class BeatSpiderCLI
         Log.Information("Filtered songs: {Count}", songs.Length);
 
         var result = await beatSpider.OutputAsync(songs, cToken);
+        if (preset.Output.SongDownload.DownloadSongs)
+        {
+            // Includes the copied and skipped ones
+            var readyCount = songs.Length - result.FailedSongs.Count;
+            Log.Information("Downloaded {Ready}/{Total} songs", readyCount, songs.Length);
+        }
+
         if (result.FailedSongs.Count > 0)
         {
             Log.Warning("Failed to download {Count} songs: {Failed}", result.FailedSongs.Count, result.FailedSongs);
         }
-
+        
+        Log.Information("Done!");
         return 0;
     }
 
