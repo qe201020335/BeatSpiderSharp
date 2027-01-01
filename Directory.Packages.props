@@ -12,6 +12,7 @@
     <PackageVersion Include="Serilog.Sinks.Console" Version="6.1.1" />
     <PackageVersion Include="SkiaSharp" Version="4.159.0" />
     <PackageVersion Include="SkiaSharp.NativeAssets.Linux" Version="4.159.0" />
+    <PackageVersion Include="Spectre.Console" Version="0.58.0" />
     <PackageVersion Include="System.CommandLine" Version="2.0.5" />
     <PackageVersion Include="Topten.RichTextKit" Version="0.7.178" />
   </ItemGroup>

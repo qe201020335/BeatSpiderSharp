@@ -6,7 +6,7 @@ using Serilog;
 namespace BeatSpiderSharp.CLI;
 
 /// <summary>
-/// Shows the progress of a run in the console.
+/// Shows the detailed progress of a run in the console as logs.
 /// </summary>
 public class ConsoleProgressReporter(SortType sortType) : IProgressReporter
 {

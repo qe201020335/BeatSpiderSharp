@@ -24,15 +24,15 @@ public class BeatSpider(Preset preset)
     /// Checks that the enabled outputs can be used. Call it once the preset is final, before filtering.
     /// </summary>
     /// <exception cref="InvalidOutputException">An enabled output is not usable</exception>
-    public void ValidateOutput()
+    public static void ValidateOutput(OutputConfig output)
     {
-        var playlist = preset.Output.Playlist;
+        var playlist = output.Playlist;
         if (playlist.SavePlaylist && !Directory.Exists(playlist.PlaylistDirectory))
         {
             throw new InvalidOutputException("Playlist directory does not exist", playlist.PlaylistDirectory);
         }
 
-        var download = preset.Output.SongDownload;
+        var download = output.SongDownload;
         if (download.DownloadSongs && !Directory.Exists(download.DownloadPath))
         {
             throw new InvalidOutputException("Song download directory does not exist", download.DownloadPath);
@@ -78,9 +78,9 @@ public class BeatSpider(Preset preset)
     /// </summary>
     public async Task<OutputResult> OutputAsync(BeatSpiderSong[] songs, CancellationToken cToken)
     {
-        ValidateOutput();
-
         var output = preset.Output;
+        ValidateOutput(output);
+
         string? playlistPath = null;
         IReadOnlyCollection<BeatSpiderSong> failedSongs = [];
 

@@ -1,12 +1,16 @@
 ﻿using System.IO.Compression;
 using BeatSpiderSharp.Core;
+using BeatSpiderSharp.Core.ProgressReport;
 using BeatSpiderSharp.Core.Utilities;
 using BeatSpiderSharp.Legacy;
+using BeatSpiderSharp.Models.Enums;
 using BeatSpiderSharp.Models.Exceptions;
 using BeatSpiderSharp.Models.Preset;
 using BeatSpiderSharp.Shared;
 using Serilog;
 using Serilog.Events;
+using Serilog.Sinks.SystemConsole.Themes;
+using Spectre.Console;
 
 namespace BeatSpiderSharp.CLI;
 
@@ -14,14 +18,34 @@ public class BeatSpiderCLI
 {
     private static void SetupLogging(bool verbose)
     {
+        // The default theme writes an event in pieces, the ANSI ones at once, which the status bar needs
         Log.Logger = new LoggerConfiguration()
             .MinimumLevel.Is(verbose ? LogEventLevel.Verbose : LogEventLevel.Debug)
-            .WriteTo.Console()
+            .WriteTo.Console(theme: AnsiConsoleTheme.Literate)
             .CreateLogger();
+    }
+
+    /// <summary>
+    /// Prepares the console for the status bar if it can be shown.
+    /// </summary>
+    /// <returns>Whether to show the status bar</returns>
+    private static bool SetupConsole(bool verbose)
+    {
+        var profile = AnsiConsole.Profile;
+        // verbose logs are too many to draw and too slow
+        var showStatusBar = !verbose && profile.Out.IsTerminal &&
+                            profile.Capabilities is { Ansi: true, Interactive: true };
+        if (showStatusBar)
+        {
+            Console.SetOut(new StatusBarConsoleWriter(AnsiConsole.Console));
+        }
+
+        return showStatusBar;
     }
 
     public async Task<int> RunAsync(BeatSpiderOptions options, CancellationToken cToken)
     {
+        var showStatusBar = SetupConsole(options.Verbose);
         SetupLogging(options.Verbose);
 
         Log.Information("BeatSpiderCLI!");
@@ -33,7 +57,7 @@ public class BeatSpiderCLI
 
         try
         {
-            return await RunPresetAsync(options, cToken);
+            return await RunPresetAsync(options, showStatusBar, cToken);
         }
         catch (BeatSpiderException e)
         {
@@ -56,7 +80,8 @@ public class BeatSpiderCLI
         }
     }
 
-    private static async Task<int> RunPresetAsync(BeatSpiderOptions options, CancellationToken cToken)
+    private static async Task<int> RunPresetAsync(BeatSpiderOptions options, bool showStatusBar,
+        CancellationToken cToken)
     {
         Preset preset;
 
@@ -109,11 +134,44 @@ public class BeatSpiderCLI
 
         OverwriteOptions(preset, options);
 
-        var beatSpider = new BeatSpider(preset) { Progress = new ConsoleProgressReporter(preset.Output.SortType) };
-        beatSpider.ValidateOutput();
+        BeatSpider.ValidateOutput(preset.Output);
 
         Log.Information("Loading songs from cached data");
         await using var songCache = OpenSongCache(options);
+
+        if (showStatusBar)
+        {
+            // When sorting, the limit only applies after going through all songs
+            var output = preset.Output;
+            var songLimit = output is { SortType: SortType.Latest, LimitSongs: true, MaxSongs: > 0 }
+                ? output.MaxSongs
+                : null;
+
+            // Spectre clears the whole terminal when it gets narrower than the status bar, so keep it short
+            await AnsiConsole.Progress()
+                .AutoClear(true)
+                .HideCompleted(true)
+                .Columns(new SpinnerColumn(), new TaskDescriptionColumn(), new ProgressBarColumn { Width = 20 })
+                .StartAsync(context =>
+                {
+                    var progress = new StatusBarProgressReporter(context, songLimit);
+                    return FilterAndOutputAsync(preset, songCache, progress, cToken);
+                });
+        }
+        else
+        {
+            var progress = new ConsoleProgressReporter(preset.Output.SortType);
+            await FilterAndOutputAsync(preset, songCache, progress, cToken);
+        }
+
+        Log.Information("Done!");
+        return 0;
+    }
+
+    private static async Task FilterAndOutputAsync(Preset preset, Stream songCache, IProgressReporter progress,
+        CancellationToken cToken)
+    {
+        var beatSpider = new BeatSpider(preset) { Progress = progress };
 
         var songs = await beatSpider.FilterSongsAsync(songCache, cToken);
         Log.Information("Filtered songs: {Count}", songs.Length);
@@ -130,9 +188,6 @@ public class BeatSpiderCLI
         {
             Log.Warning("Failed to download {Count} songs: {Failed}", result.FailedSongs.Count, result.FailedSongs);
         }
-        
-        Log.Information("Done!");
-        return 0;
     }
 
     private static Stream OpenSongCache(BeatSpiderOptions options)
